@@ -183,6 +183,5 @@ sea = mix(sea, rgb(16, 40, 140), smoothstep(0.012, 0.0, d) * 0.5)
 img = np.where((y >= HY)[..., None], sea, img)
 
 # ---------------------------------------------------------------- finish
-img = vhs_finish(np.clip(img, 0, 1), np.random.default_rng(SEED + 9), S,
-                 soft=1.3, bleed=3.0, grain=0.010)
+img = vhs_finish(np.clip(img, 0, 1), np.random.default_rng(SEED + 9), S)
 save(img, "sky", PREVIEW)

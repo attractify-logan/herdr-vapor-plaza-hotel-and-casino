@@ -19,7 +19,7 @@
   ],
   "terminal_opacity": 0.9,
   "background": {
-    "image": "mods/vaporwave/img/felt.jpg",
+    "image": "mods/vaporwave/img/wall/felt.jpg",
     "fit": "cover"
   },
   "resizable": false,
@@ -28,7 +28,7 @@
       "id": "hand",
       "type": "block",
       "size": {
-        "px": 92
+        "px": 100
       },
       "window_drag": true,
       "content": {

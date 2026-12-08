@@ -10,15 +10,21 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 OUT = os.environ.get("ART_OUT") or os.path.join(HERE, "..", "img")
 os.makedirs(OUT, exist_ok=True)
 
-FINAL = (2560, 1600)
+# What is kept. It covers a 4K screen, and a 1x screen shows it scaled down, so sharp.
+FINAL = (3840, 2400)
+# What is drawn: larger than what is kept and scaled down, so edges come out
+# smooth without a blur over the whole picture.
+RENDER = (5120, 3200)
 PREVIEW = (1280, 800)
 THUMB = (480, 300)
+# Full colour resolution (4:4:4): the pink, teal and yellow edges stay clean.
+JPEG_QUALITY = 92
 
 
 def size_from_argv():
-    """--preview renders at 1280x800 to a PNG; default renders the final JPEG."""
+    """--preview renders at 1280x800 to a PNG; default renders at RENDER for the final JPEG."""
     preview = "--preview" in sys.argv
-    return (PREVIEW if preview else FINAL), preview
+    return (PREVIEW if preview else RENDER), preview
 
 
 def smoothstep(e0, e1, x):
@@ -108,8 +114,10 @@ def _box(a, k, axis):
     return ((hi - lo) / (2 * k + 1)).astype(np.float32)
 
 
-def vhs_finish(arr, rng, scale, soft=1.0, bleed=3.0, grain=0.012, shift=1.5):
-    """Slight softness, horizontal chroma bleed, faint grain. scale = W/1280."""
+def vhs_finish(arr, rng, scale, soft=0.25, bleed=0.5, grain=0.0, shift=0.3):
+    """A trace of softness and horizontal colour bleed: a hint of tape, not a blur.
+    scale = W/1280. (The first wallpapers used soft 1.0, bleed 3.0, grain 0.012,
+    which read as a low-quality picture on a 1x screen.)"""
     arr = blur(arr, soft * scale)
     img = to_img(arr).convert("YCbCr")
     y, cb, cr = [np.asarray(c, dtype=np.float32) for c in img.split()]
@@ -135,8 +143,19 @@ def save(arr, name, preview):
         img.save(p)
         print("wrote", p, img.size)
         return
-    p = os.path.join(OUT, f"{name}.jpg")
-    img.save(p, "JPEG", quality=88, optimize=True, progressive=True, subsampling="4:2:0")
-    t = os.path.join(OUT, f"{name}-thumb.jpg")
+    # Scale the drawing down to what is kept, in floats, a channel at a time.
+    arr = np.clip(np.asarray(arr, np.float32), 0, 1)
+    if (arr.shape[1], arr.shape[0]) != FINAL:
+        arr = np.stack([np.asarray(Image.fromarray(np.ascontiguousarray(arr[..., c]), "F").resize(FINAL, Image.LANCZOS), np.float32)
+                        for c in range(3)], -1)
+    # A grain of one grey level keeps the smooth gradients from banding.
+    arr = arr + np.random.default_rng(7).normal(0, 1.0 / 255, arr.shape[:2]).astype(np.float32)[..., None]
+    img = to_img(np.clip(arr, 0, 1))
+    # Herdr keeps a picture in memory under its path until it restarts: a wallpaper
+    # drawn again shows after a restart of the app, or at once under a new path.
+    os.makedirs(os.path.join(OUT, "wall"), exist_ok=True)
+    p = os.path.join(OUT, "wall", f"{name}.jpg")
+    img.save(p, "JPEG", quality=JPEG_QUALITY, optimize=True, progressive=True, subsampling="4:4:4")
+    t = os.path.join(OUT, "wall", f"{name}-thumb.jpg")
     img.resize(THUMB, Image.LANCZOS).save(t, "JPEG", quality=88, optimize=True)
     print("wrote", p, img.size, os.path.getsize(p) // 1024, "KB;", t)

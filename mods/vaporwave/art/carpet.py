@@ -103,7 +103,7 @@ for (ix, iy, ir, kind) in ISLANDS:
     img = mix(img, EDGE_DARK, outer * 0.5)
 
 # ---------------------------------------------------------------- pile + weave texture
-img = blur(img, 0.9 * S)                                   # tufted pile softens the print
+img = blur(img, 0.35 * S)                                  # tufted pile softens the print, a little
 tuft = blur(rng.normal(0, 1, (H, W)).astype(np.float32), 0.6 * S)
 tuft /= tuft.std() + 1e-6
 period = 3.2 * S

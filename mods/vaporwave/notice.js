@@ -100,7 +100,7 @@ export default class Notice {
     const inside = v_flex()
       .flex_1()
       .min_h(0)
-      .child(caption({ id: "nt-cap", h: 22, title: pref("kana") ? "ATTENTION SHOPPERS  お知らせ" : "ATTENTION SHOPPERS", right: [capButton("nt-x", GLYPH.x, () => this.dismiss(), "Dismiss")] }))
+      .child(caption({ id: "nt-cap", h: 22, title: pref("kana") ? "ATTENTION GUESTS  お知らせ" : "ATTENTION GUESTS", right: [capButton("nt-x", GLYPH.x, () => this.dismiss(), "Dismiss")] }))
       .child(body);
     return div()
       .id("vw-notice")

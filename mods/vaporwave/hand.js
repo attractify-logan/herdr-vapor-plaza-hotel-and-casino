@@ -6,11 +6,14 @@
 //   cards     a card per tab: its number and suit, its name, what its agent
 //             is doing and for how long, and its program's brand
 //             - hangs LOWEST, glowing pink, when its agent needs you
+//             - hangs low, its whole picture showing and moving, while its
+//               agent works (reel.js)
 //             - hangs a little low, with a green tick, when it has finished
 //             - is yellow when it is the one showing
 //             - has a yellow foot when it is laid on the table beside others
 //             click to show it; right-click for its menu; drag it down onto
-//             the table to lay it beside what is showing (table.js)
+//             the table to lay it beside what is showing (table.js); the key
+//             that shows under the pointer (or a middle click) closes it
 //   +         deals a new tab into the shown space
 //   right     a sale sticker counting who needs you (click: go to the next
 //             one), Claude's and Codex's plan usage as Plaza Points, the
@@ -25,20 +28,28 @@ import { h_flex, v_flex } from "gpui-base";
 import { spaces, agents, terminals, panes, machines, focused, run, shared, setShared, openOverlay, nextCommand, knownAgents, layouts, layout, settings, setBadge, window as appWindow } from "herdr";
 import {
   A, C, PX, ICON, GLYPH, STATUS_WORD, HAND_H, zoom, unzoom, scaled, viewport, capButton, statusMark, gauge, signText, suitOf, suitIcon, brandOf, ago, contextLevels,
-  programIcon, tabLabel, leadProgram, agentName, withStatus, openMenu, closeMenus, shortcut, pref, spaceItems, newSpaceItems, perform, openSheet, askCloseTab,
+  programIcon, tabLabel, leadProgram, agentName, withStatus, openMenu, closeMenus, shortcut, pref, spaceItems, newSpaceItems, perform, openSheet, askCloseTab, CHIP_FLIP,
 } from "./kit.js";
 import { refreshUsage, usageIcons, usageItems, topPct } from "./usage.js";
+import Reel, { FRAME_MS, tick } from "./reel.js";
 import { table, tableFromLayout, tableSig, setTable, showTable, layTab, pickUp, clearTable, tabTerminals, tabOfTerminal, selectTab, TABLE_MAX } from "./table.js";
 
-// How far a card hangs down, by what its agent wants.
-const DROP = { blocked: 84, done: 68, rest: 58 };
+// How far a card hangs down, by what its agent is doing. A working card comes down
+// just far enough to show its whole picture (48 px, over the 36 the name, the
+// status line and the edges take); one that needs you always hangs lowest.
+const DROP = { blocked: 92, working: 84, done: 68, rest: 58 };
 // A card laid on the table hangs this much lower, on a yellow foot.
 const FOOT = 5;
 // How far a press on a card moves before it is a drag (design px).
 const DRAG_START = 6;
-// A card's width: as wide as max when there's room, never under tight; under min the
-// other spaces fold into their decks. good: the width decks give way for.
-const CARD = { min: 84, tight: 64, good: 112, urgent: 108, max: 134, gap: 6 };
+// A card is always w wide, so its picture is drawn pixel for pixel. When the hand
+// runs out of room the cards close up like a held hand, each lying over the one
+// before it, rather than shrink. Each still shows strip of its left edge; under
+// that the other spaces fold into their decks, and floor is the least one shows.
+// open: the least shown of the card that is showing, or of one that needs you.
+const CARD = { w: 134, gap: 6, strip: 46, floor: 26, open: 84 };
+/** A head start for a card's reel, from its tab's id, so two cards of one brand don't move as one. */
+const headStart = (id) => [...String(id)].reduce((n, ch) => (n * 31 + ch.charCodeAt(0)) % 9973, 7) % 60;
 const DECK_MIN = 58;
 /** A deck is as wide as its space's name needs, within reason. */
 const deckW = (s) => Math.max(DECK_MIN, Math.min(108, 22 + Math.round(String(s.name ?? "").length * 6.6)));
@@ -55,7 +66,7 @@ export const PROFILES = [
   ["vaporwave-sea", "Open Sea"],
 ];
 
-/** The wallpapers: a picture each (img/<name>.jpg). */
+/** The wallpapers: a picture each (img/wall/<name>.jpg, 3840 x 2400). */
 export const WALLPAPERS = [
   ["felt", "Card Table"],
   ["carpet", "Convention Carpet"],
@@ -160,6 +171,19 @@ export default class Hand {
     setShared("vw.drag", null);
     this.last = { cur: null, ft: null };
     this.tried = "";
+    // The card under the pointer: it comes to the top of the fan and shows its close key.
+    // over: every card the pointer is on (they overlap); order: the cards, left to right.
+    this.hot = null;
+    this.over = new Set();
+    this.order = [];
+    // Moving pictures (reel.js): a reel for each working card, by tab, and the chip's flip.
+    // want: what the last redraw asked for; shown: the reels it used; gone: ones to let go.
+    this.reels = new Map();
+    this.want = new Map();
+    this.shown = new Set();
+    this.gone = [];
+    this.chip = cx.new(Reel, { sheet: ICON.chipFlip, n: CHIP_FLIP.n, w: 50, h: 50 + CHIP_FLIP.hop + CHIP_FLIP.shadow, every: CHIP_FLIP.every });
+    cx.timer.every(FRAME_MS, (cx) => this.frame(cx));
     // The cards count minutes, so they are redrawn twice a minute.
     cx.timer.every(30000, (cx) => {
       this.now = new Date();
@@ -275,8 +299,66 @@ export default class Hand {
     return done();
   }
 
+  /** One frame of the moving pictures: step the clock, keep a reel for every card at work,
+   *  and redraw only the reels. The hand itself is redrawn only when a reel comes or goes. */
+  frame(cx) {
+    const n = tick();
+    const on = pref("motion");
+    // Let go of the reels the last redraw no longer used.
+    this.gone = this.gone.filter((e) => {
+      if (this.shown.has(e)) return true;
+      e.release();
+      return false;
+    });
+    let changed = false;
+    for (const [id, r] of this.reels) {
+      const w = on ? this.want.get(id) : null;
+      if (!w) {
+        this.reels.delete(id);
+        this.gone.push(r.e);
+        changed = true;
+      } else if (w.key !== r.key) {
+        r.e.set_props(w.props);
+        r.key = w.key;
+      }
+    }
+    if (on)
+      for (const [id, w] of this.want)
+        if (!this.reels.has(id)) {
+          this.reels.set(id, { e: cx.new(Reel, w.props), key: w.key });
+          changed = true;
+        }
+    if (changed) cx.notify();
+    for (const r of this.reels.values()) cx.notify(r.e);
+    // The chip turns over once in a while.
+    if (on && n % CHIP_FLIP.every <= CHIP_FLIP.n) cx.notify(this.chip);
+  }
+
+  /** The pointer came onto a card, or left it. Cards overlap and every card under the pointer
+   *  says so, so the one on top is worked out here: the card already raised while the pointer
+   *  stays on it, else the one that lies uppermost in the fan (the rightmost). */
+  hover(id, hovered, cx) {
+    if (hovered) this.over.add(id);
+    else this.over.delete(id);
+    const hot = this.over.has(this.hot) ? this.hot : this.order.filter((x) => this.over.has(x)).pop() ?? null;
+    if (hot === this.hot) return;
+    this.hot = hot;
+    cx.notify();
+  }
+
+  /** How far a tab's card hangs down (design px). */
+  drop(f, id) {
+    return (DROP[f.status] ?? DROP.rest) + (this.T.tabs.includes(id) ? FOOT : 0);
+  }
+
   /** A press on a card has moved: past DRAG_START it becomes a card in the air (drag.js). */
   dragMove(e, cx) {
+    // The pointer is below the hand: it is on no card (a card can miss that when it leaves fast).
+    if (this.hot !== null && e.position.y > HAND_H * zoom()) {
+      this.over.clear();
+      this.hot = null;
+      cx.notify();
+    }
     const p = this.press;
     if (!p) return;
     if (e.pressed_button !== "left") {
@@ -348,7 +430,7 @@ export default class Hand {
       { label: "Go to Agent", sub: agentItems() },
       { label: "Pick Up All Cards", detail: "off the table", disabled: !table().tabs.length, act: { table: "clear" } },
       { sep: true },
-      { label: "Wallpaper", sub: WALLPAPERS.map(([name, label]) => ({ label, checked: paper.endsWith(`/${name}.jpg`), act: { look: { background: { image: `${A}/img/${name}.jpg`, fit: "cover" } } } })) },
+      { label: "Wallpaper", sub: WALLPAPERS.map(([name, label]) => ({ label, checked: paper.endsWith(`/${name}.jpg`), act: { look: { background: { image: `${A}/img/wall/${name}.jpg`, fit: "cover" } } } })) },
       { label: "Terminal Colours", sub: PROFILES.map(([name, label, own]) => ({ label, checked: theme === name, act: profileAct(name, own) })) },
       {
         label: "View",
@@ -358,6 +440,7 @@ export default class Hand {
           ...GLASS.map(([label, v]) => ({ label, checked: Math.abs(glass - v) < 0.04, act: { look: { terminal_opacity: v } } })),
           { sep: true },
           { label: "Japanese on the Signs", checked: pref("kana"), act: { pref: ["kana", !pref("kana")] } },
+          { label: "Moving Pictures", checked: pref("motion"), act: { pref: ["motion", !pref("motion")] } },
           { label: "Plaza Points (Plan Usage)", checked: pref("usage"), act: { pref: ["usage", !pref("usage")] } },
           { label: "Glow When an Agent Needs You", checked: pref("flash"), act: { pref: ["flash", !pref("flash")] } },
           { label: "Count on the Dock Icon", checked: pref("badge"), act: { pref: ["badge", !pref("badge")] } },
@@ -460,13 +543,17 @@ export default class Hand {
   }
 
   /** One tab's card. w: its width. */
-  card(s, t, w, f, ctx) {
+  card(s, t, w, f, ctx, cover = 0) {
     const here = s.active && t.active;
     const suit = suitOf(s);
     const label = tabLabel(s.id, t);
     const st = f.status;
     const laid = this.T.tabs.includes(t.id);
-    const h = (DROP[st] ?? DROP.rest) + (laid ? FOOT : 0);
+    const hot = this.hot === t.id;
+    const inner = w - 10;
+    // The picture is as wide as the card; its bottom strip (the wordmark) is what a resting card shows.
+    const artH = Math.round((inner * ART.h) / ART.w);
+    const h = Math.max(this.drop(f, t.id), hot ? cover : 0);
     // In the air (being dragged): its place in the hand is an empty outline.
     if (shared("vw.drag")?.tab === t.id)
       return div()
@@ -478,6 +565,14 @@ export default class Hand {
         .child(div().absolute().top(0).left(0).right(0).bottom(3).rounded_b(8).border(2).border_dashed().border_color("#f6eed9b0").bg("#00000030"));
     const glow = st === "blocked" && pref("flash");
     const brand = brandOf(f.program, f.app);
+    // At work, the picture moves (and stands in for the turning sun). The reel is made on
+    // the next frame (frame()), so the still picture shows for an instant first.
+    const moving = st === "working" && pref("motion") && Boolean(brand.reel);
+    const reelKey = moving ? `${brand.key}:${inner}` : null;
+    if (moving) this.want.set(t.id, { key: reelKey, props: { ...brand.reel, w: inner, h: artH, from: headStart(t.id) } });
+    const reel = moving ? this.reels.get(t.id) : null;
+    const live = reel && reel.key === reelKey ? reel.e : null;
+    if (live) this.shown.add(live);
     const level = f.lead ? ctx.get(f.lead.address) : undefined;
     const quiet = !here && (!st || st === "idle");
     const time = ago(f.since, this.now.getTime());
@@ -493,9 +588,6 @@ export default class Hand {
             : f.lead
               ? f.program?.name ?? "Idle"
               : f.program?.name ?? "shell";
-    const inner = w - 10;
-    // The picture is as wide as the card; its bottom strip (the wordmark) is what a resting card shows.
-    const artH = Math.round((inner * ART.h) / ART.w);
     // The store brand's printed name: double size when it fits the card.
     const big = Boolean(brand.label) && brand.label.length * 14 <= inner - 6;
     const art = div()
@@ -510,13 +602,15 @@ export default class Hand {
       .border_color(C.ink)
       .bg(brand.top)
       .child(
-        image(brand.img)
-          .absolute()
-          .bottom(0)
-          .left(0)
-          .w(inner)
-          .h(artH)
-          .when(quiet, (el) => el.opacity(0.55)),
+        live
+          ? div().absolute().bottom(0).left(0).w(inner).h(artH).child(live)
+          : image(brand.img)
+              .absolute()
+              .bottom(0)
+              .left(0)
+              .w(inner)
+              .h(artH)
+              .when(quiet, (el) => el.opacity(0.55)),
       )
       // The store-brand card has the program's own name printed on it.
       .when(Boolean(brand.label), (el) =>
@@ -563,7 +657,7 @@ export default class Hand {
       .child(h_flex().flex_none().gap(1).items_center().child(div().font_weight(700).text_color(suit.color).child(String(t.index))).child(suitIcon(suit, 9)))
       .child(div().flex_1().min_w(0).truncate().font_weight(700).text_color(C.ink).child(label))
       .when(f.helpers.length > 0, (el) => el.child(div().flex_none().text_color(C.inkDim).child(`+${f.helpers.length}`)))
-      .when(Boolean(st) && st !== "idle", (el) => el.child(statusMark(st, { size: 11, still: true })));
+      .when(Boolean(st) && st !== "idle" && !moving, (el) => el.child(statusMark(st, { size: 11, still: true, calm: cover > 0 && !hot })));
     const line = div()
       .flex_none()
       .h(13)
@@ -579,12 +673,11 @@ export default class Hand {
       .right(0)
       .bottom(3)
       .rounded_b(8)
-      .bg(here ? C.yellow : C.cream)
+      .bg(here ? (hot ? C.yellowHi : C.yellow) : hot ? C.creamHi : C.cream)
       .border(1)
       .border_color(C.ink)
       .px(4)
       .pb(laid ? 2 + FOOT : 2)
-      .hover((x) => x.bg(here ? C.yellowHi : C.creamHi))
       .child(art)
       .child(name)
       .child(line)
@@ -619,9 +712,19 @@ export default class Hand {
             : div().absolute().top(3).left(0).right(0).bottom(0).rounded_b(8).bg(C.shadow),
         )
         .child(face)
-        .tooltip(
-          `${label} — ${f.program?.name ?? "shell"} in ${where}${st ? ` · ${STATUS_WORD[st]}` : ""}${f.stuck ? " (a helper is stuck)" : ""}${level !== undefined ? ` · context ${Math.round(level)}% full` : ""}${laid ? " · on the table" : " · drag it down to lay it beside what's showing"}`,
+        // Under the pointer: a key that closes the tab, on the picture's corner.
+        .when(hot, (el) => el.child(div().absolute().top(4).right(5).child(capButton(`card-x-${t.id}`, GLYPH.x, () => perform({ closeTab: t.id }), "Close this tab", { w: 18, h: 15 }))))
+        .on_hover((hovered, cx) => this.hover(t.id, hovered, cx))
+        // Only the card on top speaks: the ones under it are under the pointer too.
+        .when(hot, (el) =>
+          el.tooltip(
+            `${label} — ${f.program?.name ?? "shell"} in ${where}${st ? ` · ${STATUS_WORD[st]}` : ""}${f.stuck ? " (a helper is stuck)" : ""}${level !== undefined ? ` · context ${Math.round(level)}% full` : ""}${laid ? " · on the table" : " · drag it down to lay it beside what's showing"}`,
+          ),
         )
+        .on_mouse_down("middle", (_e, cx) => {
+          cx.stop_propagation();
+          perform({ closeTab: t.id });
+        })
         // A press starts a click or a drag (dragMove, dragUp); a double-click renames.
         // Stopping the press keeps it from dragging the window.
         .on_mouse_down("left", (e, cx) => {
@@ -810,7 +913,7 @@ export default class Hand {
           .child(div().flex_none().whitespace_nowrap().font_weight(700).text_color(C.cobalt).child("PLAZA POINTS"))
           .children(rows),
       )
-      .tooltip("What is left of your Claude and Codex plan limits. Click for details.")
+      .tooltip("Your players' club card: what is left of your Claude and Codex plan limits. Click for details.")
       .on_mouse_down("left", (e, cx) => {
         cx.stop_propagation();
         closeMenus();
@@ -827,6 +930,8 @@ export default class Hand {
     }
     const all = spaces();
     this.T = this.syncTable(all);
+    this.want = new Map();
+    this.shown = new Set();
     const ags = agents();
     const listed = new Map(ags.map((a) => [a.address, a]));
     const terms = ags.length ? terminals() ?? [] : [];
@@ -834,6 +939,7 @@ export default class Hand {
     const active = all.find((s) => s.active);
     askKnown(active?.machine ?? null);
     const menuOpen = shared("vw.menu")?.owner === "start" && Boolean(shared("vw.menu")?.id);
+    const still = menuOpen || !pref("motion");
     const need = withStatus("blocked").length;
     const done = withStatus("done").length;
     const u = pref("usage") ? shared("vw.usage") : null;
@@ -904,25 +1010,47 @@ export default class Hand {
       const tabs = s.tabs.filter((t) => !t.settled || (s.active && t.active));
       return { s, tabs: tabs.map((t) => ({ t, f: this.facts(s, t, ags, listed, terms) })), away: s.tabs.length - tabs.length };
     });
-    // Cards come first: decks give up their names' width before a card gets narrow, and a
-    // card that needs you always keeps room for its line.
-    const want = new Map(groups.map((g) => [g.s.id, deckW(g.s)]));
-    const count = () => groups.reduce((sum, g) => sum + g.tabs.length, 0);
-    const urgent = () => groups.reduce((sum, g) => sum + g.tabs.filter((x) => x.f.status === "blocked").length, 0);
+    // A card keeps its width. When the hand is short of room, in this order:
+    //   1. decks give up their names' width;
+    //   2. the cards of a space close up like a held hand, each lying over the one before
+    //      it by the same amount, down to CARD.strip showing;
+    //   3. a deck lies over the last card of the space before it too;
+    //   4. the other spaces fold into their decks (below), and what is left closes up
+    //      as far as CARD.floor;
+    //   5. the card that is showing and any that needs you (open) are lain over as well.
+    const deckWant = new Map(groups.map((g) => [g.s.id, deckW(g.s)]));
+    const FULL = CARD.w + CARD.gap;
+    const open = (g, x) => (g.s.active && x.t.active) || x.f.status === "blocked";
+    // Nothing lies over the last card in the hand, nor over the one the + key follows.
+    const whole = (gi, j) => j === groups[gi].tabs.length - 1 && (groups[gi].s.active || gi === groups.length - 1);
     const fit = () => {
-      const n = count();
-      const nb = urgent();
-      const other = groups.length * CARD.gap + Math.max(0, groups.length - 1) * 8 + PLUS_W + CARD.gap + n * CARD.gap;
-      const extra = groups.reduce((sum, g) => sum + want.get(g.s.id) - DECK_MIN, 0);
-      const spare = room - other - groups.length * DECK_MIN - n * CARD.good;
-      const k = extra > 0 ? Math.max(0, Math.min(1, spare / extra)) : 0;
-      const left = room - other - groups.length * DECK_MIN - Math.round(extra * k);
-      let cw = n ? Math.floor(left / n) : CARD.max;
-      // Too tight for everyone: the ones that need you keep CARD.urgent, the rest share what's left.
-      if (cw < CARD.urgent && nb && n > nb) cw = Math.floor((left - nb * CARD.urgent) / (n - nb));
-      return { cw, k };
+      let n = 0;
+      let inner = 0; // cards with a card of their own space after them
+      let tails = 0; // the last card of a space, with a deck (or the + key) after it
+      let opens = 0; // open cards with something after them
+      groups.forEach((g, gi) =>
+        g.tabs.forEach((x, j) => {
+          n += 1;
+          if (whole(gi, j)) return;
+          if (open(g, x)) opens += 1;
+          else if (j === g.tabs.length - 1) tails += 1;
+          else inner += 1;
+        }),
+      );
+      const base = groups.length * (DECK_MIN + CARD.gap) + Math.max(0, groups.length - 1) * (2 + CARD.gap) + PLUS_W + CARD.gap + n * FULL;
+      const extra = groups.reduce((sum, g) => sum + deckWant.get(g.s.id) - DECK_MIN, 0);
+      const k = extra > 0 ? Math.max(0, Math.min(1, (room - base) / extra)) : 0;
+      // short: how much the cards have to give up between them. step: how far along the next
+      // piece starts after a card that is lain over (FULL: side by side); tail: after a last card.
+      const short = base + Math.round(extra * k) - room;
+      if (short <= 0) return { step: FULL, tail: FULL, k, short: 0, under: 0, opens };
+      const a = inner ? FULL - Math.ceil(short / inner) : -1;
+      if (a >= CARD.strip) return { step: a, tail: FULL, k, short, under: inner, opens };
+      const under = inner + tails;
+      const b = under ? FULL - Math.ceil(short / under) : -1;
+      return { step: b, tail: b, k, short, under, opens };
     };
-    let { cw, k } = fit();
+    let { step, tail, k } = fit();
     // Not enough room: other spaces fold into their decks one at a time, the quiet ones
     // first, then from the right. A card that needs you, or has finished, stays dealt.
     const wants = (x) => x.f.status === "blocked" || x.f.status === "done" || this.T.tabs.includes(x.t.id);
@@ -931,34 +1059,74 @@ export default class Hand {
     const order = groups.filter((g) => !g.s.active).sort((p, q) => Number(busy(p)) - Number(busy(q)) || q.s.index - p.s.index);
     const dealt = new Map();
     for (const g of order) {
-      if (cw >= CARD.min) break;
+      if (step >= CARD.strip) break;
       if (!g.tabs.some((x) => !wants(x))) continue;
       dealt.set(g, g.tabs);
       g.tabs = g.tabs.filter(wants);
       folded.add(g.s.id);
-      ({ cw, k } = fit());
+      ({ step, tail, k } = fit());
     }
     // Folding a big space can leave room a smaller one could use: deal back what still fits.
     for (const [g, tabs] of [...dealt].reverse()) {
       const kept = g.tabs;
       g.tabs = tabs;
       const f = fit();
-      if (f.cw >= CARD.min) {
+      if (f.step >= CARD.strip) {
         folded.delete(g.s.id);
-        ({ cw, k } = f);
+        ({ step, tail, k } = f);
       } else g.tabs = kept;
     }
-    cw = Math.max(CARD.tight, Math.min(CARD.max, cw));
-    const dw = (s) => DECK_MIN + Math.round((want.get(s.id) - DECK_MIN) * k);
+    // Still too many with every card down to its floor: the open cards give way too, evenly.
+    let openStep = FULL;
+    if (step < CARD.floor) {
+      const f = fit();
+      const over = f.short - f.under * (FULL - CARD.floor);
+      if (f.opens && over > 0) openStep = Math.max(CARD.open, FULL - Math.ceil(over / f.opens));
+      step = CARD.floor;
+      tail = CARD.floor;
+    }
+    const dw = (s) => DECK_MIN + Math.round((deckWant.get(s.id) - DECK_MIN) * k);
 
-    const pieces = [];
-    groups.forEach((g, i) => {
-      if (i > 0) pieces.push(div().flex_none().w(2));
-      pieces.push(this.deck(g.s, dw(g.s), folded.has(g.s.id), g.away));
-      for (const x of g.tabs) pieces.push(this.card(g.s, x.t, x.f.status === "blocked" ? Math.max(cw, CARD.urgent) : cw, x.f, ctx));
-      if (g.s.active) pieces.push(this.plus());
+    // Every piece gets its place along the hand. Later pieces lie on top of earlier ones.
+    // w: how far along the next piece starts; h: how far this one hangs down.
+    const items = [];
+    groups.forEach((g, gi) => {
+      items.push({ deck: g, lead: gi > 0 ? 2 + CARD.gap : 0, w: dw(g.s) + CARD.gap, h: 53 });
+      g.tabs.forEach((c, j) => items.push({ g, c, w: whole(gi, j) ? FULL : open(g, c) ? openStep : j === g.tabs.length - 1 ? tail : step, h: this.drop(c.f, c.t.id) }));
+      if (g.s.active) items.push({ plus: true, w: PLUS_W + CARD.gap, h: 46 });
     });
-    if (!active && !all.length) pieces.push(this.plus());
+    if (!active && !all.length) items.push({ plus: true, w: PLUS_W + CARD.gap, h: 46 });
+    const fan = [];
+    let at = 0;
+    const placed = items.map((it, i) => {
+      at += it.lead ?? 0;
+      const x = at;
+      at += it.w;
+      const prev = items[i - 1];
+      const next = items[i + 1];
+      // Lying over the card before it: a thin shadow falls on that card.
+      const lap = prev?.c && prev.w < FULL ? Math.min(prev.h, it.h) : 0;
+      if (it.deck) return { key: `deck-${it.deck.s.id}`, x, lap, el: this.deck(it.deck.s, it.w - CARD.gap, folded.has(it.deck.s.id), it.deck.away) };
+      if (it.plus) return { key: "plus", x, lap, el: this.plus() };
+      const id = it.c.t.id;
+      fan.push(id);
+      // cover: how far the piece lying over this card hangs. Raised, the card hangs as low, to hide it.
+      const cover = it.w < FULL && next ? next.h : 0;
+      return { key: `card-${id}`, x, lap, hot: this.hot === id, el: this.card(it.g.s, it.c.t, CARD.w, it.c.f, ctx, cover) };
+    });
+    this.order = fan;
+    // The card under the pointer is drawn last, so all of it shows.
+    placed.sort((p, q) => Number(Boolean(p.hot)) - Number(Boolean(q.hot)));
+    const pieces = placed.map((p) =>
+      div()
+        .id(`at-${p.key}`)
+        .absolute()
+        .top(0)
+        .left(p.x)
+        .spring("left", { response: 300, damping: 0.86 })
+        .when(p.lap > 0, (el) => el.child(div().absolute().top(0).left(-3).w(3).h(p.lap).bg("#00000040")))
+        .child(p.el),
+    );
 
     return h_flex()
       .id("vw-hand")
@@ -986,14 +1154,23 @@ export default class Hand {
           .w(62)
           .h(60)
           .cursor_pointer()
-          .child(div().absolute().top(9).left(6).w(50).h(50).rounded(25).bg(C.shadow))
+          // The chip is a reel too: it rests on its first frame and turns over once in a while.
+          // Its shadow is drawn into the reel, so it turns with it. Pressed (the menu is open),
+          // or with moving pictures off, it is the still chip on a plain shadow.
+          .when(still, (el) => el.child(div().absolute().top(9).left(6).w(50).h(50).rounded(25).bg(C.shadow)))
           .child(
-            image(ICON.chip)
-              .absolute()
-              .top(menuOpen ? 8 : 5)
-              .left(6)
-              .w(50)
-              .h(50),
+            still
+              ? image(ICON.chip)
+                  .absolute()
+                  .top(menuOpen ? 8 : 5)
+                  .left(6)
+                  .w(50)
+                  .h(50)
+              : div()
+                  .absolute()
+                  .top(5 - CHIP_FLIP.hop)
+                  .left(6)
+                  .child(this.chip),
           )
           .tooltip(`The menu: new tabs and spaces, wallpaper, colours ${shortcut("vaporwave.start")}`.trim())
           .on_mouse_down("left", (e, cx) => {
@@ -1001,7 +1178,7 @@ export default class Hand {
             this.toggleMenu(e.bounds ?? null);
           }),
       )
-      .child(h_flex().flex_1().min_w(0).h_full().items_start().gap(CARD.gap).overflow_hidden().children(pieces))
+      .child(div().relative().flex_1().min_w(0).h_full().overflow_hidden().children(pieces))
       .child(h_flex().flex_none().h_full().items_start().gap(8).children(right));
   }
 }

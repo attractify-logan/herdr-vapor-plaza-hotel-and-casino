@@ -1,17 +1,42 @@
-# Vapor Plaza for Herdr
+# Vapor Plaza Hotel & Casino, for Herdr
 
-A vaporwave layout for the [Herdr](https://herdr.dev) app, built like a card
-table in a dead mall. Every tab is a card hanging from the top edge of the
-window. The terminals are the cards you have played, lying on convention
-carpet. There is no sidebar, no tab strip and no bar along the bottom.
+A vaporwave, [Balatro](https://www.playbalatro.com)-inspired layout for the
+[Herdr](https://herdr.dev) app, built like the card room of a hotel casino
+that never closes. Your coding agents are a hand of pixel-art playing cards:
+every tab is a card hanging from the top edge of the window, and the
+terminals are the cards you have played, lying on the felt. There is no
+sidebar, no tab strip and no bar along the bottom.
+
+![Vapor Plaza: three agents' cards laid on the table](preview.png)
+
+Where the look comes from:
+
+- **Balatro**: the card table, the chunky pixels, cards that hang, drop and
+  overlap like a held hand, and a chip that flips.
+- **Vaporwave and mall-soft album covers**: teal felt, hot pink, sunset
+  yellow, a pool room, an open sea, and a little Japanese on the signs.
+- **Windows 95 and MS-DOS**: bevelled keys, pixel fonts, and a VGA text-mode
+  terminal as the default colours.
+- **Parody shopping-mall brands**: every agent program gets a made-up product
+  for its card. Claude Code is Crystal Claude, Codex is KODEX Moments, Pi is
+  HOT π, Antigravity is Zero-G Sauce by ANTI-GRAVY.
+
+While an agent works, its card's picture moves:
+
+| | | |
+| --- | --- | --- |
+| ![Crystal Claude: bubbles rise](screenshots/loops/claude.gif) | ![KODEX Moments: the stripes run and the shutter blinks](screenshots/loops/codex.gif) | ![HOT π: it steams](screenshots/loops/pi.gif) |
+| ![ANTI-GRAVY: the gravy boat floats](screenshots/loops/gravy.gif) | ![HERMY'S: the wings beat](screenshots/loops/hermy.gif) | ![No Name Brand: the scanner reads the barcode](screenshots/loops/generic.gif) |
+
+It is called Vapor Plaza for short. The casino floor gives it the cards, the
+suits, the chip and the felt; the hotel's shopping arcade gives it the
+made-up brands, the sale sticker and the points card.
 
 It is built for running several coding agents at once: a card that needs you
 hangs lower than the rest and glows pink, one click on it takes you there, and
 nothing else moves while they work.
 
 > **Beta.** Expect rough edges.
-
-![Vapor Plaza](preview.png)
 
 ## The one rule
 
@@ -27,8 +52,10 @@ nothing else moves while they work.
 
 **The hand**, left to right:
 
-- **The chip** opens the one menu: new tabs and spaces, every agent,
-  wallpaper, terminal colours, view options, layouts, settings.
+- **The chip** <img src="screenshots/loops/chip.gif" alt="The chip turning over" width="56" align="right">
+  opens the one menu: new tabs and spaces, every agent,
+  wallpaper, terminal colours, view options, layouts, settings. Every twenty
+  seconds or so it turns over once.
 - **A deck per space**, in Herdr's order. Each space has a suit (♠ ♥ ♦ ♣ ★ ☾),
   printed on its cards so a card says where it lives without a word. Click a
   deck to go to that space; click it again, or right-click, for its menu.
@@ -36,17 +63,23 @@ nothing else moves while they work.
   and for how long, and its program's brand. Click to show it, drag it down
   to lay it beside what is showing, double-click to rename, right-click for
   its menu (lay on the table, rename, move, put away, its helpers, close).
+  Point at a card and a **× key** shows on its corner: that closes the tab
+  (it asks first if an agent is running there). A middle click does the same.
 - **The dashed slot** deals a new tab into the space you are in.
 - **The sale sticker** counts the agents that need you. Click it to go to the
   one that has waited longest. With nobody waiting it turns mint and counts
   the ones that have finished.
-- **Plaza Points** is what is left of your Claude and Codex plan limits. Click
-  for the detail in plain words.
+- **Plaza Points**, the players' club card, is what is left of your Claude and
+  Codex plan limits. Click for the detail in plain words.
 - **The clock,** then the window's own keys.
 
-When the hand is too full to fan every space out, the quiet spaces fold into
-their decks one at a time. A card that needs you, or has finished, is always
-dealt.
+![A full hand: cards overlap, and the one under the pointer comes to the top](screenshots/fan.png)
+
+Cards never get narrower. When there are more than fit side by side they
+close up like a held hand, each lying over the one before it; the card you
+point at comes to the top. The card that is showing and any that needs you
+stay whole. If it is still too full, the quiet spaces fold into their decks
+one at a time. A card that needs you, or has finished, is always dealt.
 
 **The table.** Each pane is a card with a cream edge. Its top edge carries the
 tab's number and suit, "program — folder (branch)", how full the agent's
@@ -84,10 +117,12 @@ then two rows), from any space or machine.
 | --- | --- |
 | A card hanging lowest, glowing pink, "Needs you · 2m" | The agent is waiting for you, and for how long |
 | A card hanging a little low, green tick, "Done · 1m ago" | It finished and you haven't looked yet |
-| A small turning sun, "Working · 4m" | It is busy; leave it alone |
-| A pale card | Nothing is running there |
+| A card hanging low with its whole picture showing and moving (bubbles rise, the gravy boat floats), "Working · 4m" | It is busy; leave it alone |
+| A short, pale card, only the foot of its picture showing | Nothing is running there |
 
 The Dock icon counts the agents that need you (View › Count on the Dock Icon).
+View › Moving Pictures turns the moving pictures and the chip's flip off; a
+working card then shows a still picture and a small turning sun.
 
 ### Brands
 
@@ -109,16 +144,16 @@ The real name is always in the card's tooltip and on the pane's top edge.
 
 Four wallpapers (chip › Wallpaper): **Card Table** (the default: green baize
 printed with the four suits), **Convention Carpet**, **Pool Room**, **Open
-Sea**. Four terminal colour sets (chip › Terminal Colours): **MS-DOS Prompt**
+Sea**. They are 3840×2400, so they stay sharp on a 4K screen and on a tall
+one. Four terminal colour sets (chip › Terminal Colours): **MS-DOS Prompt**
 (the default; it brings the VGA text-mode font with it), **Night Pool**,
 **Hotel Lounge**, **Open Sea**. View has three glass levels for how much
 wallpaper shows through a terminal.
 
 | | |
 | --- | --- |
-| ![Open Sea](screenshots/open-sea.png) | ![Pool Room](screenshots/pool-room.png) |
-| ![The menu](screenshots/menu.png) | ![A card's menu](screenshots/card-menu.png) |
-| ![A notice](screenshots/notice.png) | ![Rename](screenshots/rename.png) |
+| ![Pool Room](screenshots/pool-room.png) | ![Open Sea](screenshots/open-sea.png) |
+| ![The chip's menu, with the wallpapers](screenshots/menu.png) | ![A card's menu](screenshots/card-menu.png) |
 
 ## Install
 
@@ -173,6 +208,7 @@ layouts/vaporwave.json      the layout: the hand on top, the table under it
 layouts/vaporwave.svg       its picture in Herdr's layout chooser
 mods/vaporwave/             the mod
   hand.js                   the hand: chip, decks, cards, sticker, points, clock
+  reel.js                   moving pictures: a working card's picture, the chip's flip
   pane.js                   a played card's top edge
   table.js slot.js drag.js  cards laid side by side: the layout's table, a laid
                             card's top edge, the card in the air while you drag
@@ -192,9 +228,13 @@ STYLE.md                    the style guide
 - Pixelated MS Sans Serif by lou (FontStruct), CC BY-SA 3.0.
 - PxPlus IBM VGA 8x16 from VileR's Ultimate Oldschool PC Font Pack
   (int10h.org), CC BY-SA 4.0.
-- The three wallpapers, the brand art and every icon are drawn by the scripts
+- The four wallpapers (3840×2400, drawn larger and scaled down so they stay
+  sharp), the brand art and every icon are drawn by the scripts
   in `mods/vaporwave/art/`. The brands are made up; any likeness to a real
   product is a joke, not a claim.
+- Inspired by Balatro (LocalThunk). It uses none of Balatro's art, and is not
+  affiliated with Balatro, with Herdr, or with any agent program it draws a
+  card for.
 
 Licences for the fonts are beside them in `mods/vaporwave/fonts/`. The rest is
 MIT (see `LICENSE`).

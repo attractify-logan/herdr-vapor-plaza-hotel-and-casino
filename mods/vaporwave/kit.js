@@ -1,4 +1,4 @@
-// Vapor Plaza's kit: colours, card stock, buttons, status lights, gauges,
+// The kit of Vapor Plaza (Hotel & Casino): colours, card stock, buttons, status lights, gauges,
 // menus and the small helpers every role shares.
 //
 // The one rule of the look, which everything here serves:
@@ -56,6 +56,7 @@ export const ICON = {
   dos: `${A}/icons/dos.svg`,
   pc: `${A}/icons/pc.svg`,
   chip: `${A}/img/chip.png`,
+  chipFlip: `${A}/img/chip-flip.png`,
   banner: `${A}/img/banner.png`,
   burst: `${A}/icons/burst.svg`,
 };
@@ -83,7 +84,7 @@ export const GLYPH = {
 export const STATUS_WORD = { working: "Working", blocked: "Needs you", done: "Done", idle: "Idle" };
 
 /** The hand's height (the layout's hand block): menus and notices open below it. */
-export const HAND_H = 92;
+export const HAND_H = 100;
 
 // ---- zoom
 //
@@ -356,16 +357,19 @@ export function signText(text, size = 16, o = {}) {
 //   Working    a small sun, turning slowly
 //   Idle       nothing, or a dim dot where a mark is needed
 
-/** A status light. o.on: "water" (on the dark) or "cream"; o.idle: draw idle too; o.still: no halo. */
+/** A status light. o.on: "water" (on the dark) or "cream"; o.idle: draw idle too; o.still: no halo; o.calm: the sun does not turn. */
 export function statusMark(status, o = {}) {
   const s = o.size ?? 12;
-  if (status === "working")
-    return svg(GLYPH.sun)
+  if (status === "working") {
+    const sun = svg(GLYPH.sun)
       .flex_none()
       .w(s + 1)
       .h(s + 1)
-      .text_color(o.on === "water" ? C.yellow : C.ink)
-      .spin(2600);
+      .text_color(o.on === "water" ? C.yellow : C.ink);
+    // calm: it does not turn. A turning picture is painted over whatever lies on top of it,
+    // so a card that is lain over (hand.js) keeps its sun still.
+    return o.calm ? sun : sun.spin(2600);
+  }
   if (status !== "blocked" && status !== "done") {
     if (status === "idle" && o.idle) return div().flex_none().w(s).h(s).flex().items_center().justify_center().child(div().w(6).h(6).rounded(3).bg(C.inkOff));
     return div().flex_none().w(s).h(s);
@@ -476,11 +480,24 @@ const BRANDS = { claude: "claude", "claude-code": "claude", codex: "codex", pi: 
 const BRAND_TOP = { claude: "#c9f6f1", codex: "#ffc800", pi: "#fff5ea", shell: "#78c8ff", gravy: "#1a1048", hermy: "#f6eed9", generic: "#ffd21f" };
 
 /** A program's brand: { key, img, top, label }. label: text to print on the store-brand card, else null. */
+/** Frames in each brand's reel (img/reel-<brand>.png). art/brands.py REEL holds the same numbers. */
+const REELS = { claude: 24, codex: 17, pi: 16, gravy: 24, hermy: 20, generic: 16 };
+/** The chip's flip (img/chip-flip.png): its frames, how high it hops and how far under it its shadow lies (px, both
+ *  drawn into the frames), and how often it plays, in frames. */
+export const CHIP_FLIP = { n: 11, hop: 5, shadow: 4, every: 190 };
+
 export function brandOf(program, app = null) {
   let key = "generic";
   if (!program || program.shell || program.key === "shell") key = "shell";
   else key = BRANDS[program.key] ?? BRANDS[app ?? ""] ?? BRANDS[String(program.name ?? "").toLowerCase().split(" ")[0]] ?? "generic";
-  return { key, img: `${A}/img/brand-${key}.png`, top: BRAND_TOP[key], label: key === "generic" ? String(program?.name ?? "Agent").toUpperCase() : null };
+  return {
+    key,
+    img: `${A}/img/brand-${key}.png`,
+    // Its moving picture, for while the agent works (reel.js).
+    reel: REELS[key] ? { sheet: `${A}/img/reel-${key}.png`, n: REELS[key] } : null,
+    top: BRAND_TOP[key],
+    label: key === "generic" ? String(program?.name ?? "Agent").toUpperCase() : null,
+  };
 }
 
 /** "2m", "1h 05m": how long ago `since` (epoch ms) was, as of `now`. "" when unknown. */
@@ -596,8 +613,9 @@ export function shortcut(action) {
 //   usage   Claude's and Codex's plan usage, as Plaza Points
 //   flash   a card glows pink while its agent needs you
 //   badge   the Dock icon counts the agents that need you
+//   motion  moving pictures: a working card's picture, and the chip's flip
 
-export const PREF_DEFAULTS = { kana: true, usage: true, flash: true, badge: true };
+export const PREF_DEFAULTS = { kana: true, usage: true, flash: true, badge: true, motion: true };
 
 export function pref(name) {
   return { ...PREF_DEFAULTS, ...(shared("vw.prefs") ?? {}) }[name];
@@ -703,7 +721,7 @@ export function closeMenus() {
 
 // ---- dialogs
 
-const SHEET = { about: [380, 318], rename: [380, 190], confirm: [400, 176], closetab: [400, 176], closespace: [400, 176] };
+const SHEET = { about: [380, 334], rename: [380, 190], confirm: [400, 176], closetab: [400, 176], closespace: [400, 176] };
 
 /** Opens a dialog (the sheet role): kind and its props. */
 export function openSheet(kind, p = {}) {

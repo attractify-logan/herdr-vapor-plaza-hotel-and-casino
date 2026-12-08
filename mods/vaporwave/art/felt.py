@@ -7,7 +7,7 @@ Usage: python felt.py [--preview]
 import numpy as np
 from PIL import Image, ImageDraw
 
-from common import blur, fbm, mix, rgb, save, size_from_argv
+from common import _box, blur, fbm, mix, rgb, save, size_from_argv
 
 SEED = 1995
 (W, H), PREVIEW = size_from_argv()
@@ -19,6 +19,7 @@ py, px = np.mgrid[0:H, 0:W].astype(np.float32)
 FELT = rgb(22, 98, 90)
 DEEP = rgb(8, 44, 46)
 PRINT = rgb(64, 150, 132)
+NAP = 0.032                      # how strongly the hairs show
 
 SUITS = ("spade", "heart", "club", "diamond")
 
@@ -73,14 +74,36 @@ for r in range(-1, H // rise + 2):
         mask[ya:yb, xa:xb] = np.maximum(mask[ya:yb, xa:xb], g[ya - y0:yb - y0, xa - x0:xb - x0])
 
 img = np.ones((H, W, 3), np.float32) * FELT
-img = mix(img, PRINT, (mask * 0.34)[..., None])
+img = mix(img, PRINT, (mask * 0.36)[..., None])
+# The print stands a hair proud of the cloth: lit on its upper-left edge, shaded on its lower-right.
+o = max(1, int(round(0.5 * S)))
+edge = mask - np.roll(mask, (o, o), (0, 1))
+img = img * (1 + 0.10 * edge)[..., None]
+
 
 # ---------------------------------------------------------------- the nap of the cloth
-img = blur(img, 0.5 * S)
-nap = blur(rng.normal(0, 1, (H, W)).astype(np.float32), 0.7 * S)
-nap /= nap.std() + 1e-6
+def fibres(rng, w, h, s):
+    """Felt up close: short fine hairs lying every way, as an (h, w) field of unit spread.
+    Grain made of blurred dots reads as a noisy picture; hairs read as cloth."""
+    d = int(np.ceil(np.hypot(w, h))) + 4
+    y0, x0 = (d - h) // 2, (d - w) // 2
+    k = max(1, int(round(1.0 * s)))                      # half the length of a hair
+    t = int(round(0.25 * s))                             # half its thickness
+    out = np.zeros((h, w), np.float32)
+    angles = (8, 52, 97, 141)
+    for a in angles:
+        n = rng.normal(0, 1, (d, d)).astype(np.float32)
+        n = _box(_box(n, k, 1), k, 1)                    # drawn out along one direction
+        if t:
+            n = _box(n, t, 0)
+        n = np.asarray(Image.fromarray(n, "F").rotate(a, Image.BICUBIC), np.float32)[y0:y0 + h, x0:x0 + w]
+        out += n / (n.std() + 1e-6)
+    return out / np.sqrt(len(angles))
+
+
+nap = fibres(rng, W, H, S)
 worn = fbm(np.random.default_rng(SEED + 1), px / H, py / H, octaves=4, base=2.0)
-img = img * (1 + 0.05 * nap + 0.07 * worn)[..., None]
+img = img * (1 + NAP * nap + 0.05 * worn)[..., None]
 
 # ---------------------------------------------------------------- light: a lamp over the middle
 vx = px / W - 0.5

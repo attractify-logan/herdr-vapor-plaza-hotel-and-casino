@@ -256,6 +256,5 @@ img = img * np.array([1.0, 0.99, 0.93], np.float32)
 vy = (yy / H - 0.5); vx = (xx / W - 0.5)
 vig = 1 - 0.45 * (vx * vx + vy * vy) ** 1.1 * 2.2
 img = img * vig[..., None]
-img = vhs_finish(np.clip(img, 0, 1), np.random.default_rng(SEED + 9), S, soft=1.0, bleed=2.0,
-                 grain=0.012)
+img = vhs_finish(np.clip(img, 0, 1), np.random.default_rng(SEED + 9), S)
 save(img, "pool", PREVIEW)

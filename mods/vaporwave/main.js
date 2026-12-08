@@ -1,4 +1,4 @@
-// Vapor Plaza: a Herdr layout in roles. The layout and overlays give each copy
+// Vapor Plaza (Hotel & Casino): a Herdr layout in roles. The layout and overlays give each copy
 // props { role }:
 //   hand    every tab as a card along the top edge, the menu chip, who needs
 //           you, plan usage and the clock

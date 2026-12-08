@@ -19,9 +19,16 @@ nothing needs a legend.
 
 ## The idea
 
-The window is a card table. Tabs are a hand of cards hanging from the top
-edge; terminals are the cards you have played. A space is a suit. A program is
-a brand printed on the card. There is one bar, and it is the hand.
+The window is a card table in the Vapor Plaza Hotel & Casino. Tabs are a hand
+of cards hanging from the top edge; terminals are the cards you have played. A
+space is a suit. A program is a brand printed on the card. There is one bar,
+and it is the hand.
+
+Two rooms of the same hotel supply the parts, and each keeps to its own. The
+**casino floor**: cards, decks, suits, the chip, the felt, laying a card and
+picking it up. The **shopping arcade**: the made-up brands, the sale sticker
+that counts who needs you, the points card, and the notice to guests. No
+betting, odds or winnings anywhere: nothing here is a game to play.
 
 It must not read as another layout with new paint: no list down the left, no
 strip of tabs, no bar along the bottom.
@@ -33,7 +40,7 @@ strip of tabs, no bar along the bottom.
 | Collectible card games | cards with a picture, a name and a state; a hand along the top; chunky outlines and hard shadows; suits | scoring, rarity, any rule to learn |
 | Supermarket album covers | sale stickers, heavy slanted yellow lettering, Korean and Japanese lines beside the English | clutter |
 | Parody brands in vaporwave games | a made-up brand for each program | real logos |
-| Liminal rooms: a flooded tile room, a convention hall, an open sea | the three wallpapers | people, clutter |
+| A card room, and liminal rooms: a flooded tile room, a convention hall, an open sea | the four wallpapers: green baize printed with the suits, then the three rooms | people, clutter |
 | Windows 95 | the pixel UI font, plain dialogs, small square keys | bevels, grey, a taskbar |
 
 ## Palette
@@ -53,10 +60,10 @@ Status: needs you `#ff3d7f`, done `#17b890`, mint `#4fe0b5`.
 
 | Status | On the card | Mark | Motion |
 | --- | --- | --- | --- |
-| Needs you | hangs lowest (84 px), pink glow, "Needs you · 2m" in pink | a pink bead with ! | the glow breathes (1.2 s); the card drops on a spring |
+| Needs you | hangs lowest (92 px), pink glow, "Needs you · 2m" in pink | a pink bead with ! | the glow breathes (1.2 s); the card drops on a spring |
+| Working | hangs low (84 px: its whole picture shows), "Working · 4m" | its picture moves (with Moving Pictures off: a small sun) | a short loop at 9 frames a second, each brand its own; the card comes down on a spring when work starts |
 | Done | hangs a little low (68 px), "Done · 1m ago" in green | a green bead with a tick | none |
-| Working | rests (58 px), "Working · 4m" | a small sun | turns slowly (2.6 s a turn) |
-| Idle | rests, its picture pale, the program's name | nothing | none |
+| Idle | rests (58 px): only the wordmark at the foot of its picture shows, pale; the program's name | nothing | the card goes back up on a spring |
 
 Each differs in height, shape and words as well as colour.
 
@@ -96,15 +103,18 @@ They never replace a label, and View turns them off.
 
 ## Motion and sound
 
-Still by default. Four things move: a card dropping or rising on a spring when
-its state changes, the pink glow of a card that needs you, the working sun,
-and the halo of a pink bead. Nothing slides in, bounces for fun or fades. No
-sound of its own.
+Still by default. Five things move: a card dropping or rising on a spring when
+its state changes, the pink glow of a card that needs you, the picture on a
+working card (a few pixels at a time: bubbles, steam, a wing beat), the halo
+of a pink bead, and the chip, which turns over once every twenty seconds or
+so. Cards slide along the hand on a spring when one is dealt or closed.
+Nothing bounces for fun or fades. View › Moving Pictures stills the pictures
+and the chip. No sound of its own.
 
 ## In and out
 
 In: card stock, hard shadows, suits, made-up brands, a sale sticker, a little
-Japanese, three quiet wallpapers.
+Japanese, four quiet wallpapers.
 
 Out: glitch effects, scanlines over text, fake error dialogs, marquee text,
 busts and dolphins, real logos, anything that makes a terminal harder to read,

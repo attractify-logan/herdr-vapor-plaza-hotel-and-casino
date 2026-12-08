@@ -156,7 +156,7 @@ export default class Sheet {
         h_flex()
           .gap(14)
           .items_start()
-          .child(bevel("field", image(`${A}/img/felt-thumb.jpg`).w(144).h(90), {}).flex_none())
+          .child(bevel("field", image(`${A}/img/wall/felt-thumb.jpg`).w(144).h(90), {}).flex_none())
           .child(
             v_flex()
               .flex_1()
@@ -168,6 +168,7 @@ export default class Sheet {
                   .items_center()
                   .child(signText("Vapor Plaza", 22)),
               )
+              .child(div().whitespace_nowrap().font_weight(700).text_color(C.cobalt).child("HOTEL & CASINO"))
               .child(line(pref("kana") ? "Open 25 hours. 年中無休" : "Open 25 hours."))
               .child(line("A layout for Herdr.", true))
               .child(div().h(4))
