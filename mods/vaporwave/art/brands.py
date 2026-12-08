@@ -23,7 +23,11 @@ SCALE = 2
 W, H = 124, 48  # a banner; the bottom 22 px is all a resting card shows
 
 # Frames in each brand's reel. A frame lasts about a ninth of a second (reel.js FRAME_MS).
-REEL = {"claude": 24, "codex": 17, "pi": 16, "gravy": 24, "hermy": 20, "generic": 16}
+REEL = {
+    "claude": 24, "codex": 17, "pi": 16, "gravy": 24, "hermy": 20, "generic": 16,
+    "omp": 16, "gemini": 16, "opencode": 16, "cursor": 24, "copilot": 24, "grok": 16, "amp": 18,
+    "goose": 20, "deepseek": 24, "kimi": 24, "kiro": 20, "qoder": 16, "crush": 16, "ollama": 20,
+}
 
 INK = (27, 22, 56)
 WHITE = (255, 255, 255)
@@ -78,6 +82,52 @@ def sparkle(d, x, y, c, r=2):
         return
     d.line((x - r, y, x + r, y), fill=c)
     d.line((x, y - r, x, y + r), fill=c)
+
+
+def stamp(img, x, y, rows, pal):
+    """A little bitmap: one string a row, one letter a pixel (pal: letter -> colour; any other letter is clear)."""
+    px = img.load()
+    for j, row in enumerate(rows):
+        for i, ch in enumerate(row):
+            c = pal.get(ch)
+            if c is not None and 0 <= x + i < img.width and 0 <= y + j < img.height:
+                px[x + i, y + j] = c
+
+
+def star4(d, cx, cy, r, c):
+    """A four-point star."""
+    if r <= 0:
+        return
+    k = max(1, r // 3)
+    d.polygon([(cx, cy - r), (cx + k, cy - k), (cx + r, cy), (cx + k, cy + k), (cx, cy + r), (cx - k, cy + k), (cx - r, cy), (cx - k, cy - k)], fill=c)
+
+
+def steam(d, x0, f, n, top, bottom, seed=0):
+    """A wisp of steam: a wave that climbs, thinning out toward the top."""
+    for y in range(bottom, top - 1, -2):
+        if y < top + 8 and (y // 2 + f + seed) % 2:
+            continue
+        if y < top + 4 and (y // 2 + f + seed) % 4:
+            continue
+        x = x0 + round(2.4 * math.sin(y / 3.1 + TAU * f / n + seed * 2.1))
+        d.rectangle((x + 1, y + 1, x + 2, y + 2), fill=INK)
+        d.rectangle((x, y, x + 1, y + 1), fill=WHITE)
+
+
+def pi_sign(d, x0, y0, c):
+    """The pi, by hand: the font has none."""
+    for (x, y, ww, hh) in [(0, 2, 18, 4), (4, 6, 4, 10), (12, 6, 4, 10), (14, 14, 4, 2)]:
+        d.rectangle((x0 + x, y0 + y, x0 + x + ww - 1, y0 + y + hh - 1), fill=c)
+
+
+def words(img, parts, y=28, gap=4):
+    """A name along the bottom of a banner, centred. parts: (text, colour, scale, shadow[, font]);
+    a part at 1x sits on the same line as the 2x ones."""
+    sized = [(mask(p[0], p[4] if len(p) > 4 else PXB).width * p[2], p) for p in parts]
+    x = (W - sum(w for w, _ in sized) - gap * (len(parts) - 1)) // 2
+    for w, p in sized:
+        text(img, (x, y if p[2] > 1 else y + 9), p[0], p[1], p[4] if len(p) > 4 else PXB, p[2], shadow=p[3])
+        x += w + gap
 
 
 def big(img):
@@ -186,11 +236,8 @@ def pi(f=None):
     d.rectangle((0, 24, W, H), fill=INK)
     d.rectangle((0, 24, W, 24), fill=YELLOW)
     w = text(img, (30, 29), "HOT", WHITE, PXB, 2)
-    # The pi, by hand: the font has none.
     neon = YELLOW if f is None else {n - 6: (150, 110, 20), n - 5: (255, 244, 170), n - 4: (150, 110, 20), n - 3: (255, 244, 170)}.get(f, YELLOW)
-    x0, y0 = 30 + w + 10, 29
-    for (x, y, ww, hh) in [(0, 2, 18, 4), (4, 6, 4, 10), (12, 6, 4, 10), (14, 14, 4, 2)]:
-        d.rectangle((x0 + x, y0 + y, x0 + x + ww - 1, y0 + y + hh - 1), fill=neon)
+    pi_sign(d, 30 + w + 10, 29, neon)
     return img
 
 
@@ -322,7 +369,474 @@ def generic(f=None):
     return img
 
 
-BRANDS = {"claude": claude, "codex": codex, "pi": pi, "shell": shell, "gravy": gravy, "hermy": hermy, "generic": generic}
+def omp(f=None):
+    """Oh My π: the deluxe pie, from the kitchen that makes HOT π, on the blue cloth.
+    Moving: it steams, and the cherry on top hops."""
+    n = REEL["omp"]
+    img = Image.new("RGB", (W, H), (255, 245, 234))
+    d = ImageDraw.Draw(img)
+    for y in range(0, 26, 8):
+        for x in range(0, W, 8):
+            if (x // 8 + y // 8) % 2 == 0:
+                d.rectangle((x, y, x + 7, y + 7), fill=(64, 112, 230))
+    crust, rim = (236, 176, 88), (178, 110, 42)
+    cx = 88
+    d.ellipse((cx - 28, 15, cx + 28, 25), fill=WHITE, outline=INK)           # the plate
+    d.chord((cx - 21, 5, cx + 21, 35), 180, 360, fill=crust, outline=INK)    # the lid
+    d.rectangle((cx - 22, 19, cx + 22, 22), fill=rim, outline=INK)           # the crimped edge
+    for x in range(cx - 19, cx + 20, 4):
+        d.line((x, 20, x, 21), fill=INK)
+    for x0 in (cx - 10, cx - 1, cx + 8):                                     # three slits
+        d.line((x0, 15, x0 + 2, 12), fill=rim)
+    hop = 0 if f is None else (0, -1, -3, -4, -3, -1, 0, 0)[f % 8]
+    d.line((cx, 1 + hop, cx + 3, -2 + hop), fill=(30, 120, 60))
+    d.ellipse((cx - 3, 1 + hop, cx + 3, 7 + hop), fill=TOMATO, outline=INK)
+    d.point((cx - 1, 3 + hop), fill=WHITE)
+    if f is not None:
+        steam(d, cx - 16, f, n, 1, 11, 0)
+        steam(d, cx + 15, f, n, 1, 11, 1)
+    tw = mask("DELUXE", PXB).width
+    d.rectangle((4, 5, 4 + tw + 7, 17), fill=YELLOW, outline=INK)
+    text(img, (8, 7), "DELUXE", INK, PXB, 1)
+    d.rectangle((0, 24, W, H), fill=(18, 40, 130))
+    d.rectangle((0, 24, W, 24), fill=YELLOW)
+    w = mask("OH MY", PXB).width * 2
+    x0 = (W - w - 8 - 18) // 2
+    text(img, (x0, 29), "OH MY", WHITE, PXB, 2, shadow=INK)
+    pi_sign(d, x0 + w + 8, 29, YELLOW)
+    return img
+
+
+def gemini(f=None):
+    """Gemint: double-fresh gum. Two stars, twins. Moving: they take turns to shine, and a
+    glint crosses the pack."""
+    n = REEL["gemini"]
+    img = Image.new("RGB", (W, H))
+    vgrad(img, (0, 0, W, 26), (200, 248, 218), (72, 192, 142), 5)
+    d = ImageDraw.Draw(img)
+    dark = (14, 96, 72)
+    r1 = 9 if f is None else round(7.5 + 2.5 * math.sin(TAU * f / n))
+    r2 = 6 if f is None else round(6.5 - 2.5 * math.sin(TAU * f / n))
+    star4(d, 84, 13, r1 + 2, dark)
+    star4(d, 84, 13, r1, WHITE)
+    star4(d, 106, 9, r2 + 2, dark)
+    star4(d, 106, 9, r2, (255, 240, 150))
+    text(img, (6, 4), "DOUBLE", dark, PXB, 1)
+    text(img, (6, 14), "FRESH", WHITE, PXB, 1, shadow=dark)
+    if f is not None:
+        px = img.load()
+        gx = round(-16 + (W + 44) * f / n)
+        for y in range(0, 26):
+            for dx in range(3):
+                x = gx - y // 2 + dx
+                if 0 <= x < W:
+                    px[x, y] = tuple((v + 2 * 255) // 3 for v in px[x, y])
+    d.rectangle((0, 26, W, H), fill=(12, 84, 64))
+    d.rectangle((0, 26, W, 26), fill=WHITE)
+    words(img, [("GEMINT", WHITE, 2, (4, 44, 34))], 29)
+    return img
+
+
+def opencode(f=None):
+    """Open Code: the corner store that never shuts. A neon sign in a dark window.
+    Moving: the bulbs chase along the top, and OPEN stutters once a loop."""
+    n = REEL["opencode"]
+    img = Image.new("RGB", (W, H))
+    vgrad(img, (0, 0, W, 26), (28, 16, 68), (72, 26, 98), 4)
+    d = ImageDraw.Draw(img)
+    pink, cyan = (255, 92, 170), (90, 230, 255)
+    for k, x in enumerate(range(3, W - 2, 8)):
+        on = k % 2 == 0 if f is None else (k - f) % 4 < 2
+        d.rectangle((x, 2, x + 2, 4), fill=YELLOW if on else (112, 86, 30))
+    d.rectangle((23, 8, 100, 22), outline=cyan)
+    d.rectangle((24, 9, 99, 21), outline=(36, 96, 128))
+    text(img, (0, 11), "24 HOURS", YELLOW, PXB, 1, center=W)
+    for x in (12, 111):
+        sparkle(d, x, 15, pink, 2 if f is None else (2, 1, 0, 1)[(f // 2 + x) % 4])
+    d.rectangle((0, 26, W, H), fill=(14, 10, 34))
+    d.rectangle((0, 26, W, 26), fill=pink)
+    off = f is not None and f in (n - 5, n - 3)
+    words(img, [("OPEN", (120, 44, 84) if off else pink, 2, (70, 20, 50), PXR), ("CODE", cyan, 2, (20, 70, 90), PXR)], 29, 6)
+    return img
+
+
+POINTER = ["X", "XX", "X.X", "X..X", "X...X", "X....X", "X.....X", "X......X", "X.......X", "X....XXXXX", "X..X..X", "X.X X..X", "XX  X..X", "X    X..X", "     X..X", "      XX"]
+
+
+def cursor(f=None):
+    """Kursor: pointers for the home computer, trails included. A 1995 desktop.
+    Moving: the pointer goes round and leaves its trail behind."""
+    n = REEL["cursor"]
+    img = Image.new("RGB", (W, H), (0, 128, 128))
+    d = ImageDraw.Draw(img)
+    at = lambda k: (82 + round(24 * math.cos(TAU * k / n)), 5 + round(4 * math.sin(TAU * k / n)))
+    k0 = 3 if f is None else f
+    for back, pal in ((9, {"X": (0, 96, 96), ".": (120, 196, 196)}), (6, {"X": (0, 76, 76), ".": (170, 222, 222)}), (3, {"X": (0, 50, 60), ".": (214, 240, 240)})):
+        stamp(img, *at(k0 - back), POINTER, pal)
+    stamp(img, *at(k0), POINTER, {"X": INK, ".": WHITE})
+    text(img, (5, 4), "POINTER", WHITE, PXB, 1, shadow=(0, 60, 70))
+    text(img, (5, 14), "TRAILS", YELLOW, PXB, 1, shadow=(0, 60, 70))
+    # A title bar, with its close key.
+    d.rectangle((0, 26, W, H), fill=(0, 0, 128))
+    d.rectangle((0, 26, W, 26), fill=(192, 192, 192))
+    d.rectangle((W - 15, 31, W - 5, 41), fill=(192, 192, 192), outline=INK)
+    d.line((W - 12, 34, W - 8, 38), fill=INK)
+    d.line((W - 12, 38, W - 8, 34), fill=INK)
+    w = mask("KURSOR", PXB).width * 2
+    text(img, ((W - 18 - w) // 2, 29), "KURSOR", WHITE, PXB, 2, shadow=INK)
+    return img
+
+
+JET = [
+    "......WW............",
+    "W.....WWW...........",
+    "WW....WWWW..........",
+    "WWWWWWBBBBBBBBWWWW..",
+    ".WWWWWWWWWWWWWWWWWWW",
+    "......WWWW..........",
+    "......WWW...........",
+    "......WW............",
+]
+
+
+def copilot(f=None):
+    """Co-Pilot Airways: the second seat. A jet over a sunset. Moving: it crosses the sky
+    and draws its line behind it."""
+    n = REEL["copilot"]
+    img = Image.new("RGB", (W, H))
+    vgrad(img, (0, 0, W, 26), (84, 62, 184), (255, 138, 120), 6)
+    d = ImageDraw.Draw(img)
+    d.ellipse((86, 13, 114, 41), fill=(255, 238, 140))
+    for x, y, w in ((8, 19, 24), (52, 22, 18)):
+        d.ellipse((x, y, x + w, y + 6), fill=(255, 206, 214))
+        d.ellipse((x + 5, y - 3, x + w - 6, y + 4), fill=(255, 206, 214))
+    x = 46 if f is None else round(-22 + (W + 44) * f / n)
+    y = 3
+    for tx in range(x - 2, -1, -1):          # the line it leaves, thinning out
+        far = x - tx
+        if far < 46 or (far < 80 and tx % 2 == 0) or tx % 4 == 0:
+            img.putpixel((tx, y + 4), WHITE) if 0 <= tx < W else None
+    stamp(img, x, y, JET, {"W": WHITE, "B": COBALT})
+    text(img, (6, 12), "AIRWAYS", YELLOW, PXB, 1, shadow=(60, 30, 120))
+    d.rectangle((0, 26, W, H), fill=(22, 40, 130))
+    d.rectangle((0, 26, W, 26), fill=YELLOW)
+    words(img, [("CO-PILOT", WHITE, 2, INK)], 29)
+    return img
+
+
+def grok(f=None):
+    """Grok Rocks: popping candy. Moving: the crystals jump out of the pack and crackle."""
+    n = REEL["grok"]
+    img = Image.new("RGB", (W, H), (16, 12, 30))
+    d = ImageDraw.Draw(img)
+    pink, cyan, lime = (255, 92, 170), (90, 230, 255), (176, 255, 84)
+    cx, cy = 90, 13
+    for k in range(12):
+        a = TAU * k / 12
+        d.line((cx + 5 * math.cos(a), cy + 4 * math.sin(a), cx + 34 * math.cos(a), cy + 15 * math.sin(a)), fill=(64, 36, 104))
+    for k, c in enumerate((pink, cyan, YELLOW, WHITE, lime, pink, cyan, YELLOW, lime)):
+        a = TAU * (k / 9 + 0.04)
+        u = (k * 0.37) % 1 if f is None else (f / n + k * 0.37) % 1
+        x, y = round(cx + (4 + 27 * u) * math.cos(a)), round(cy + (3 + 11 * u) * math.sin(a))
+        s = 2 if u < 0.55 else 1 if u < 0.85 else 0
+        d.rectangle((x, y, x + s, y + s), fill=c)
+    for k, (x, y) in enumerate(((66, 5), (112, 6), (70, 21), (110, 20), (92, 3), (88, 23))):
+        if f is not None and (f + 3 * k) % 8 < 2:
+            sparkle(d, x, y, WHITE, 1 + (f + k) % 2)
+    text(img, (5, 4), "POPPING", pink, PXB, 1)
+    text(img, (5, 14), "CANDY", WHITE, PXB, 1)
+    d.rectangle((0, 26, W, H), fill=(6, 4, 14))
+    d.rectangle((0, 26, W, 26), fill=pink)
+    words(img, [("GROK", WHITE, 2, (120, 30, 90)), ("ROCKS", YELLOW, 1, None)], 29, 5)
+    return img
+
+
+def amp(f=None):
+    """Amped: heavy-duty cells. A battery and a bolt. Moving: it charges bar by bar, then
+    the bolt flashes."""
+    n = REEL["amp"]
+    lime = (198, 240, 52)
+    img = Image.new("RGB", (W, H), lime)
+    d = ImageDraw.Draw(img)
+    step = 6 if f is None else f * 6 // n          # 0-3: bars filling, 4: full, 5: the flash
+    bx, by = 67, 5
+    d.rectangle((bx, by, bx + 48, by + 15), fill=INK)
+    d.rectangle((bx + 49, by + 4, bx + 52, by + 11), fill=INK)
+    d.rectangle((bx + 37, by + 1, bx + 47, by + 14), fill=(222, 146, 62))
+    for k in range(min(4, step + 1)):
+        d.rectangle((bx + 3 + k * 8, by + 3, bx + 8 + k * 8, by + 12), fill=WHITE if step == 5 else lime)
+    bolt = [(58, 1), (49, 13), (55, 13), (51, 24), (63, 9), (57, 9), (61, 1)]
+    d.polygon(bolt, fill=WHITE if step == 5 else YELLOW, outline=INK)
+    if step == 5:
+        sparkle(d, 48, 5, WHITE, 2)
+        sparkle(d, 64, 20, WHITE, 2)
+    text(img, (5, 4), "HEAVY", INK, PXB, 1)
+    text(img, (5, 14), "DUTY", INK, PXB, 1)
+    d.rectangle((0, 26, W, H), fill=INK)
+    d.rectangle((0, 26, W, 26), fill=YELLOW)
+    words(img, [("AMPED", lime, 2, (70, 96, 0))], 29)
+    return img
+
+
+def goose(f=None):
+    """Loose Goose: it got out again. A goose on a pond at dawn. Moving: it rides the
+    ripples, and honks once a loop."""
+    n = REEL["goose"]
+    img = Image.new("RGB", (W, H))
+    vgrad(img, (0, 0, W, 16), (255, 220, 176), (255, 172, 190), 4)
+    d = ImageDraw.Draw(img)
+    d.ellipse((10, 7, 28, 25), fill=(255, 244, 170))
+    vgrad(img, (0, 16, W, 26), (64, 156, 196), (40, 112, 172), 3)
+    bob = 0 if f is None else round(math.sin(TAU * f / n))
+    honk = f is not None and n - 7 <= f <= n - 3
+    orange = (242, 140, 30)
+    d.polygon([(111, 10 + bob), (118, 5 + bob), (115, 14 + bob)], fill=WHITE, outline=INK)   # tail
+    d.ellipse((88, 8 + bob, 114, 19 + bob), fill=WHITE, outline=INK)                         # body
+    d.rectangle((89, 3 + bob, 93, 12 + bob), fill=WHITE)                                     # neck
+    d.line((88, 4 + bob, 88, 11 + bob), fill=INK)
+    d.line((94, 5 + bob, 94, 9 + bob), fill=INK)
+    d.ellipse((85, -1 + bob, 94, 6 + bob), fill=WHITE, outline=INK)                          # head
+    d.point((88, 2 + bob), fill=INK)
+    if honk:
+        d.line((85, 2 + bob, 79, 0 + bob), fill=orange)
+        d.line((85, 3 + bob, 79, 5 + bob), fill=orange)
+        text(img, (44, 3), "HONK!", INK, PXB, 1)
+    else:
+        d.polygon([(85, 2 + bob), (79, 3 + bob), (85, 4 + bob)], fill=orange)
+    d.arc((96, 10 + bob, 110, 17 + bob), 200, 340, fill=(200, 206, 220))                     # a wing
+    slide = 0 if f is None else round(12 * f / n)
+    for row, y in enumerate((20, 23)):
+        for x in range(-12 + row * 5 - slide % 12, W, 12):
+            d.line((x, y, x + 4, y), fill=WHITE)
+    d.rectangle((0, 26, W, H), fill=(18, 62, 110))
+    d.rectangle((0, 26, W, 26), fill=WHITE)
+    words(img, [("LOOSE", (255, 220, 176), 1, None), ("GOOSE", WHITE, 2, INK)], 29, 5)
+    return img
+
+
+def deepseek(f=None):
+    """Deep Seek: sonar-caught, from the bottom of the sea. A whale in the dark.
+    Moving: its sonar rings spread, bubbles rise, it rides the swell."""
+    n = REEL["deepseek"]
+    img = Image.new("RGB", (W, H))
+    vgrad(img, (0, 0, W, 26), (22, 74, 156), (6, 22, 72), 5)
+    d = ImageDraw.Draw(img)
+    cyan = (90, 220, 255)
+    by = 0 if f is None else round(1.2 * math.sin(TAU * f / n))
+    hx, hy = 70, 13 + by
+    for k in range(3):
+        u = (k + 0.5) / 3 if f is None else (f / n + k / 3) % 1
+        r = 6 + 34 * u
+        c = tuple(round(cyan[i] * (1 - u) + (14, 44, 110)[i] * u) for i in range(3))
+        d.arc((hx - r, hy - r * 0.62, hx + r, hy + r * 0.62), 115, 245, fill=c)
+    body = (84, 148, 240)
+    d.polygon([(100, 13 + by), (112, 6 + by), (109, 13 + by), (112, 20 + by)], fill=body)        # flukes
+    d.ellipse((68, 6 + by, 104, 20 + by), fill=body)
+    d.chord((68, 6 + by, 104, 20 + by), 20, 160, fill=(206, 228, 255))                           # belly
+    d.point((75, 11 + by), fill=INK)
+    d.line((70, 15 + by, 76, 15 + by), fill=(30, 70, 150))
+    for i, (x, y, r) in enumerate(((116, 18, 2), (119, 8, 1), (58, 22, 1))):
+        if f is not None:
+            y = round((y + 4 - 30 * (i + 1) * f / n) % 30) - 3
+        d.ellipse((x - r, y - r, x + r, y + r), outline=(190, 230, 255))
+    text(img, (5, 3), "SONAR", cyan, PXB, 1, shadow=(4, 16, 60))
+    text(img, (5, 13), "CAUGHT", WHITE, PXB, 1, shadow=(4, 16, 60))
+    d.rectangle((0, 26, W, H), fill=(4, 14, 50))
+    d.rectangle((0, 26, W, 26), fill=cyan)
+    words(img, [("DEEP", WHITE, 2, (0, 0, 20)), ("SEEK", cyan, 2, (0, 0, 20))], 29)
+    return img
+
+
+def kimi(f=None):
+    """Kimi: the moon shot. A rocket round the moon. Moving: it goes behind the moon and
+    comes round the front; the stars twinkle."""
+    n = REEL["kimi"]
+    img = Image.new("RGB", (W, H))
+    vgrad(img, (0, 0, W, 26), (14, 14, 60), (56, 34, 118), 5)
+    d = ImageDraw.Draw(img)
+    for i, (x, y) in enumerate(((50, 4), (58, 19), (66, 9), (116, 4), (120, 20), (108, 23), (72, 23))):
+        dim = f is not None and (f + 5 * i) % 12 < 3
+        img.putpixel((x, y), (120, 110, 180) if dim else WHITE)
+    a = 0.9 if f is None else TAU * f / n
+    mx, my = 92, 13
+    x, y = round(mx + 23 * math.cos(a)), round(my + 6 * math.sin(a))
+    right = math.sin(a) >= 0
+    def rocket():
+        way = 1 if right else -1                 # in front of the moon it flies right, behind it left
+        d.rectangle((x - 3, y - 1, x + 3, y + 1), fill=WHITE)
+        d.rectangle((x + 4 * way, y - 1, x + 4 * way, y + 1), fill=TOMATO)
+        d.point((x + 5 * way, y), fill=TOMATO)
+        d.rectangle((min(x - 5 * way, x - 4 * way), y - 1, max(x - 5 * way, x - 4 * way), y + 1), fill=YELLOW)
+        d.point((x - 6 * way, y), fill=(255, 150, 40))
+        d.point((x - 1 * way, y), fill=COBALT)
+    if math.sin(a) < 0:
+        rocket()
+    d.ellipse((mx - 9, my - 9, mx + 9, my + 9), fill=(255, 244, 204))
+    for cx, cy, r in ((-3, -3, 2), (3, 2, 3), (-4, 4, 1)):
+        d.ellipse((mx + cx - r, my + cy - r, mx + cx + r, my + cy + r), fill=(228, 208, 156))
+    if math.sin(a) >= 0:
+        rocket()
+    text(img, (5, 3), "MOON", YELLOW, PXB, 1)
+    text(img, (5, 13), "SHOT", WHITE, PXB, 1)
+    d.rectangle((0, 26, W, H), fill=(10, 10, 44))
+    d.rectangle((0, 26, W, 26), fill=YELLOW)
+    words(img, [("KIMI", WHITE, 2, (70, 50, 150))], 29)
+    for sx in (26, 98):
+        star4(d, sx, 37, 5, YELLOW)
+    return img
+
+
+def kiro(f=None):
+    """Kiro Boo!: the ghost cereal, with marshmallows. Moving: the ghost floats and blinks,
+    the marshmallows tumble past."""
+    n = REEL["kiro"]
+    img = Image.new("RGB", (W, H))
+    vgrad(img, (0, 0, W, 26), (152, 112, 242), (98, 62, 194), 4)
+    d = ImageDraw.Draw(img)
+    for i, (x, y, c) in enumerate(((58, 4, (255, 150, 200)), (70, 16, YELLOW), (112, 6, (120, 236, 255)), (116, 20, (176, 255, 84)), (64, 24, (120, 236, 255)), (108, 14, (255, 150, 200)))):
+        if f is not None:
+            y = round((y + 30 * f / n) % 30) - 2
+            x += round(1.5 * math.sin(TAU * (f / n + i / 4)))
+        d.rectangle((x, y, x + 2, y + 2), fill=c)
+    by = 0 if f is None else round(1.5 * math.sin(TAU * f / n))
+    gx, gy = 80, 3 + by
+    d.ellipse((gx, gy, gx + 18, gy + 18), fill=WHITE)
+    d.rectangle((gx, gy + 9, gx + 18, gy + 19), fill=WHITE)
+    px = img.load()
+    for k in range(3):                                  # the hem: three bites out of the bottom
+        x0 = gx + 3 + k * 6
+        for j, half in enumerate((2, 1, 0)):
+            for x in range(x0 - half, x0 + half + 1):
+                yy = gy + 19 - j
+                if 0 <= yy < 26:
+                    px[x, yy] = (104, 68, 200)
+    if f is not None and f in (n - 4, n - 3):
+        d.line((gx + 4, gy + 8, gx + 7, gy + 8), fill=INK)
+        d.line((gx + 11, gy + 8, gx + 14, gy + 8), fill=INK)
+    else:
+        d.rectangle((gx + 5, gy + 6, gx + 6, gy + 9), fill=INK)
+        d.rectangle((gx + 12, gy + 6, gx + 13, gy + 9), fill=INK)
+    d.rectangle((gx + 8, gy + 12, gx + 10, gy + 13), fill=INK)
+    text(img, (5, 4), "GHOST", WHITE, PXB, 1, shadow=(60, 30, 130))
+    text(img, (5, 14), "CEREAL", YELLOW, PXB, 1, shadow=(60, 30, 130))
+    d.rectangle((0, 26, W, H), fill=(56, 28, 122))
+    d.rectangle((0, 26, W, 26), fill=YELLOW)
+    words(img, [("KIRO", WHITE, 2, INK), ("BOO!", YELLOW, 2, INK)], 29, 8)
+    return img
+
+
+def qoder(f=None):
+    """Qoder Oats: old fashioned, slow cooked. A bowl in the canister's red and blue.
+    Moving: it steams, and a flake or two falls in."""
+    n = REEL["qoder"]
+    red, blue, oat = (172, 30, 44), (24, 50, 130), (236, 212, 156)
+    img = Image.new("RGB", (W, H), (250, 238, 204))
+    d = ImageDraw.Draw(img)
+    d.rectangle((0, 0, W, 3), fill=red)
+    d.rectangle((0, 4, W, 4), fill=blue)
+    bx = 92
+    d.chord((bx - 21, 3, bx + 21, 25), 0, 180, fill=blue, outline=INK)       # the bowl
+    d.ellipse((bx - 21, 10, bx + 21, 18), fill=oat, outline=INK)             # what's in it
+    for x, y in ((bx - 9, 13), (bx + 2, 15), (bx + 10, 13), (bx - 2, 12)):
+        d.line((x, y, x + 2, y), fill=(190, 150, 86))
+    d.rectangle((bx - 7, 24, bx + 7, 25), fill=blue)
+    if f is not None:
+        steam(d, bx - 8, f, n, 1, 9, 0)
+        steam(d, bx + 7, f, n, 1, 9, 1)
+        for k in range(2):
+            u = (f / n + k / 2) % 1
+            d.rectangle((bx - 14 + 26 * k, round(6 + 7 * u), bx - 12 + 26 * k, round(6 + 7 * u)), fill=(190, 150, 86))
+    text(img, (5, 8), "OLD", red, PXB, 1)
+    text(img, (5, 17), "FASHIONED", blue, PXR, 1)
+    d.rectangle((0, 26, W, H), fill=(150, 26, 40))
+    d.rectangle((0, 26, W, 26), fill=(250, 238, 204))
+    words(img, [("QODER", (250, 238, 204), 2, (70, 8, 16)), ("OATS", YELLOW, 1, None)], 28, 5)
+    return img
+
+
+def crush(f=None):
+    """Krush: orange soda. Moving: it fizzes, and the slice turns."""
+    n = REEL["crush"]
+    img = Image.new("RGB", (W, H))
+    vgrad(img, (0, 0, W, 26), (255, 180, 44), (255, 112, 12), 5)
+    d = ImageDraw.Draw(img)
+    for i, (x, y, r) in enumerate(((58, 14, 3), (68, 5, 2), (117, 9, 2), (52, 22, 2), (113, 21, 3), (64, 23, 1))):
+        if f is not None:
+            span = 26 + 2 * r + 4
+            y = round((y + r + 2 - span * (1 if r >= 3 else 2) * f / n) % span) - r - 2
+        d.ellipse((x - r, y - r, x + r, y + r), outline=(255, 244, 204))
+    sx, sy, r = 91, 13, 11
+    d.ellipse((sx - r, sy - r, sx + r, sy + r), fill=(255, 240, 180), outline=(196, 70, 0))
+    d.ellipse((sx - r + 2, sy - r + 2, sx + r - 2, sy + r - 2), fill=(255, 146, 22))
+    rot = 0 if f is None else (TAU / 8) * f / n
+    for k in range(8):
+        a = rot + TAU * k / 8
+        d.line((sx, sy, sx + (r - 2) * math.cos(a), sy + (r - 2) * math.sin(a)), fill=(255, 240, 180))
+    d.point((sx, sy), fill=(255, 240, 180))
+    text(img, (5, 4), "ORANGE", WHITE, PXB, 1, shadow=(176, 60, 0))
+    text(img, (5, 14), "SODA", (255, 246, 190), PXB, 1, shadow=(176, 60, 0))
+    d.rectangle((0, 26, W, H), fill=(198, 70, 0))
+    d.rectangle((0, 26, W, 26), fill=WHITE)
+    words(img, [("KRUSH", WHITE, 2, (104, 34, 0))], 29)
+    return img
+
+
+LLAMA = [
+    "..W.W...............",
+    "..WWW...............",
+    ".WWWWW..............",
+    "WWKWWW..............",
+    "WWWWWW..............",
+    ".TTWWW..............",
+    "...WWW..............",
+    "...WWW..............",
+    "...WWWW.............",
+    "...WWWWWWWWWWWWWWW.W",
+    "...WWWWWWWWWWWWWWWWW",
+    "...WWWWWWWWWWWWWWWW.",
+    "...WWWWWWWWWWWWWWW..",
+    "....WWWWWWWWWWWWWW..",
+    "....WW.WW....WW.WW..",
+    "....WW.WW....WW.WW..",
+    "....WW.WW....WW.WW..",
+    "....TT.TT....TT.TT..",
+]
+
+
+def ollama(f=None):
+    """Oh Llama: home grown, kept on your own land. A llama in the desert at night.
+    Moving: it chews, an ear flicks, the stars twinkle."""
+    n = REEL["ollama"]
+    img = Image.new("RGB", (W, H))
+    vgrad(img, (0, 0, W, 19), (22, 26, 88), (168, 78, 130), 5)
+    d = ImageDraw.Draw(img)
+    for i, (x, y) in enumerate(((52, 3), (64, 8), (74, 2), (110, 3), (118, 9), (58, 13))):
+        dim = f is not None and (f + 4 * i) % 10 < 3
+        img.putpixel((x, y), (130, 110, 170) if dim else WHITE)
+    d.ellipse((108, 2, 116, 10), fill=(255, 244, 204))
+    d.ellipse((111, 1, 119, 9), fill=(30, 30, 96))
+    d.ellipse((-30, 15, 76, 44), fill=(204, 138, 92))
+    d.ellipse((36, 18, 160, 50), fill=(232, 176, 116))
+    rows = list(LLAMA)
+    if f is not None and (f // 2) % 2:                 # chewing
+        rows[5] = "..TWWW.............."
+    if f is not None and f in (n - 5, n - 4, n - 3):   # an ear flicks
+        rows[0] = "....W..............."
+        rows[1] = ".WWWW..............."
+    stamp(img, 80, 5, rows, {"W": (250, 240, 220), "K": INK, "T": (150, 110, 80)})
+    text(img, (5, 3), "HOME", YELLOW, PXB, 1, shadow=(20, 16, 60))
+    text(img, (5, 13), "GROWN", WHITE, PXB, 1, shadow=(20, 16, 60))
+    d.rectangle((0, 26, W, H), fill=(104, 54, 34))
+    d.rectangle((0, 26, W, 26), fill=YELLOW)
+    words(img, [("OH", YELLOW, 2, INK), ("LLAMA", WHITE, 2, INK)], 29, 6)
+    return img
+
+
+BRANDS = {
+    "claude": claude, "codex": codex, "pi": pi, "shell": shell, "gravy": gravy, "hermy": hermy, "generic": generic,
+    "omp": omp, "gemini": gemini, "opencode": opencode, "cursor": cursor, "copilot": copilot, "grok": grok, "amp": amp,
+    "goose": goose, "deepseek": deepseek, "kimi": kimi, "kiro": kiro, "qoder": qoder, "crush": crush, "ollama": ollama,
+}
 
 
 # ---- the chip
@@ -504,11 +1018,13 @@ if __name__ == "__main__":
         if key in REEL:
             save_reel(draw, key)
     (c, flip), b = chip(), banner()
-    sheet = Image.new("RGB", (W * 2 + 30 + 60 + 40, H * 4 + 50), (91, 47, 37))
+    across = 4
+    down = -(-len(made) // across)
+    sheet = Image.new("RGB", (W * across + 10 * (across + 1) + 110, max(H * down + 10 * (down + 1), 180)), (91, 47, 37))
     for i, im in enumerate(made):
-        sheet.paste(im, (10 + (i % 2) * (W + 10), 10 + (i // 2) * (H + 10)))
-    sheet.paste(c, (W * 2 + 34, 10), c)
-    sheet.paste(b.crop((0, 100, 28, 260)).resize((28, 160)), (W * 2 + 96, 6))
+        sheet.paste(im, (10 + (i % across) * (W + 10), 10 + (i // across) * (H + 10)))
+    sheet.paste(c, (W * across + 10 * (across + 1), 10), c)
+    sheet.paste(b.crop((0, 100, 28, 260)).resize((28, 160)), (W * across + 10 * (across + 1) + 66, 6))
     if len(sys.argv) > 1:
         sheet.resize((sheet.width * 3, sheet.height * 3), Image.NEAREST).save(sys.argv[1])
     print("ok", " ".join(f"{k}:{v}" for k, v in REEL.items()), f"chip-flip:{CHIP_FLIP}")

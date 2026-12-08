@@ -19,14 +19,18 @@ Where the look comes from:
   terminal as the default colours.
 - **Parody shopping-mall brands**: every agent program gets a made-up product
   for its card. Claude Code is Crystal Claude, Codex is KODEX Moments, Pi is
-  HOT π, Antigravity is Zero-G Sauce by ANTI-GRAVY.
+  HOT π, oh-my-pi is OH MY π, Antigravity is Zero-G Sauce by ANTI-GRAVY, and
+  so on for twenty of them.
 
 While an agent works, its card's picture moves:
 
-| | | |
-| --- | --- | --- |
-| ![Crystal Claude: bubbles rise](screenshots/loops/claude.gif) | ![KODEX Moments: the stripes run and the shutter blinks](screenshots/loops/codex.gif) | ![HOT π: it steams](screenshots/loops/pi.gif) |
-| ![ANTI-GRAVY: the gravy boat floats](screenshots/loops/gravy.gif) | ![HERMY'S: the wings beat](screenshots/loops/hermy.gif) | ![No Name Brand: the scanner reads the barcode](screenshots/loops/generic.gif) |
+| | | | |
+| --- | --- | --- | --- |
+| ![Crystal Claude: bubbles rise](screenshots/loops/claude.gif) | ![KODEX Moments: the stripes run and the shutter blinks](screenshots/loops/codex.gif) | ![HOT π: it steams](screenshots/loops/pi.gif) | ![OH MY π: the pie steams and the cherry hops](screenshots/loops/omp.gif) |
+| ![ANTI-GRAVY: the gravy boat floats](screenshots/loops/gravy.gif) | ![HERMY'S: the wings beat](screenshots/loops/hermy.gif) | ![GEMINT: the twin stars take turns](screenshots/loops/gemini.gif) | ![OPEN CODE: the bulbs chase and the sign stutters](screenshots/loops/opencode.gif) |
+| ![KURSOR: the pointer leaves its trail](screenshots/loops/cursor.gif) | ![CO-PILOT: the jet crosses the sky](screenshots/loops/copilot.gif) | ![GROK ROCKS: the candy pops](screenshots/loops/grok.gif) | ![AMPED: the battery charges](screenshots/loops/amp.gif) |
+| ![LOOSE GOOSE: it bobs and honks](screenshots/loops/goose.gif) | ![DEEP SEEK: the sonar rings spread](screenshots/loops/deepseek.gif) | ![KIMI: the rocket goes round the moon](screenshots/loops/kimi.gif) | ![KIRO BOO!: the ghost floats](screenshots/loops/kiro.gif) |
+| ![QODER OATS: the bowl steams](screenshots/loops/qoder.gif) | ![KRUSH: it fizzes and the slice turns](screenshots/loops/crush.gif) | ![OH LLAMA: it chews](screenshots/loops/ollama.gif) | ![No Name Brand: the scanner reads the barcode](screenshots/loops/generic.gif) |
 
 It is called Vapor Plaza for short. The casino floor gives it the cards, the
 suits, the chip and the felt; the hotel's shopping arcade gives it the
@@ -69,8 +73,15 @@ nothing else moves while they work.
 - **The sale sticker** counts the agents that need you. Click it to go to the
   one that has waited longest. With nobody waiting it turns mint and counts
   the ones that have finished.
-- **Plaza Points**, the players' club card, is what is left of your Claude and
-  Codex plan limits. Click for the detail in plain words.
+- **Plaza Points**, the players' club card, is the percent left of each plan's
+  limits: a row for each provider (Claude, Codex, Antigravity, and whatever
+  oh-my-pi is signed in to) and a column for each kind of limit (5-hour,
+  daily, weekly, monthly, as the provider has them). A gauge turns orange
+  under 30% left and pink under 15%. Click for every limit and when it
+  resets. When the hand is short of room the card drops the names and keeps
+  the icons.
+
+  <img src="screenshots/points.png" alt="The points card and its menu" width="410">
 - **The clock,** then the window's own keys.
 
 ![A full hand: cards overlap, and the one under the pointer comes to the top](screenshots/fan.png)
@@ -141,8 +152,22 @@ Each program has a made-up brand printed on its card:
 | Claude Code | Crystal Claude |
 | Codex | KODEX Moments |
 | Pi | HOT π |
+| oh-my-pi | OH MY π, the deluxe pie |
 | Antigravity | ANTI-GRAVY, zero-g sauce |
 | Hermes | HERMY'S winged delivery |
+| Gemini | GEMINT, double-fresh gum |
+| OpenCode | OPEN CODE, open 24 hours |
+| Cursor | KURSOR, pointer trails |
+| Copilot | CO-PILOT Airways |
+| Grok | GROK ROCKS, popping candy |
+| Amp | AMPED, heavy-duty cells |
+| goose | LOOSE GOOSE |
+| DeepSeek | DEEP SEEK, sonar caught |
+| Kimi | KIMI, the moon shot |
+| Kiro | KIRO BOO!, ghost cereal |
+| Qoder | QODER OATS, old fashioned |
+| Crush | KRUSH, orange soda |
+| Ollama | OH LLAMA, home grown |
 | a shell | SEA SHELL |
 | anything else | No Name Brand, with the program's real name printed on it |
 
@@ -196,10 +221,14 @@ Every other shortcut is your own; menus print whatever your `keys.json` binds.
 ## What it reaches
 
 Plaza Points is the only part that leaves Herdr. Every 5 minutes (and on Check
-Now) a small shell script runs on the machine with the most agents and asks
-Claude's and Codex's own usage endpoints, using the login each CLI already
-keeps there. The tokens stay on that machine and are never printed or stored;
-only the percentages come back. View › Plaza Points turns it off.
+Now) a small shell script runs on each machine, the one with the most agents
+first, and asks for your usage four ways: Claude's and Codex's own usage
+endpoints, using the login each CLI already keeps there; `omp usage`, if
+oh-my-pi is installed; and `agy usage`, if Antigravity's CLI is. The tokens
+stay on that machine and are never printed or stored; only the percentages
+come back. Claude's token is read from its own entry in Claude Code's login
+file and no other, so the tokens that file keeps for MCP servers are never
+sent anywhere. View › Plaza Points turns it off.
 
 Nothing else reads files outside the mod's folder or reaches the network.
 

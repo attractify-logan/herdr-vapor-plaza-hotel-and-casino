@@ -475,13 +475,27 @@ export function suitIcon(suit, size = 10, color = null) {
     .text_color(color ?? suit.color);
 }
 
-const BRANDS = { claude: "claude", "claude-code": "claude", codex: "codex", pi: "pi", antigravity: "gravy", hermes: "hermy" };
+const BRANDS = {
+  claude: "claude", "claude-code": "claude", codex: "codex", pi: "pi", antigravity: "gravy", agy: "gravy", hermes: "hermy",
+  omp: "omp", "oh-my-pi": "omp", gemini: "gemini", opencode: "opencode", cursor: "cursor", "cursor-agent": "cursor",
+  copilot: "copilot", "github-copilot": "copilot", grok: "grok", "grok-build": "grok", amp: "amp", goose: "goose",
+  "dsh-tui": "deepseek", deepseek: "deepseek", kimi: "kimi", "kimi-code": "kimi", kiro: "kiro", "kiro-cli": "kiro",
+  qoder: "qoder", qodercli: "qoder", crush: "crush", ollama: "ollama",
+};
 // The colour along each picture's top edge: a card taller than its picture carries on in it.
-const BRAND_TOP = { claude: "#c9f6f1", codex: "#ffc800", pi: "#fff5ea", shell: "#78c8ff", gravy: "#1a1048", hermy: "#f6eed9", generic: "#ffd21f" };
+const BRAND_TOP = {
+  claude: "#c9f6f1", codex: "#ffc800", pi: "#fff5ea", shell: "#78c8ff", gravy: "#1a1048", hermy: "#f6eed9", generic: "#ffd21f",
+  omp: "#fff5ea", gemini: "#c8f8da", opencode: "#1c1044", cursor: "#008080", copilot: "#543eb8", grok: "#100c1e", amp: "#c6f034",
+  goose: "#ffdcb0", deepseek: "#164a9c", kimi: "#0e0e3c", kiro: "#9870f2", qoder: "#ac1e2c", crush: "#ffb42c", ollama: "#161a58",
+};
 
 /** A program's brand: { key, img, top, label }. label: text to print on the store-brand card, else null. */
 /** Frames in each brand's reel (img/reel-<brand>.png). art/brands.py REEL holds the same numbers. */
-const REELS = { claude: 24, codex: 17, pi: 16, gravy: 24, hermy: 20, generic: 16 };
+const REELS = {
+  claude: 24, codex: 17, pi: 16, gravy: 24, hermy: 20, generic: 16,
+  omp: 16, gemini: 16, opencode: 16, cursor: 24, copilot: 24, grok: 16, amp: 18,
+  goose: 20, deepseek: 24, kimi: 24, kiro: 20, qoder: 16, crush: 16, ollama: 20,
+};
 /** The chip's flip (img/chip-flip.png): its frames, how high it hops and how far under it its shadow lies (px, both
  *  drawn into the frames), and how often it plays, in frames. */
 export const CHIP_FLIP = { n: 11, hop: 5, shadow: 4, every: 190 };
@@ -610,7 +624,7 @@ export function shortcut(action) {
 
 // ---- preferences (the menu's View), shared "vw.prefs"
 //   kana    small katakana lines on the signs
-//   usage   Claude's and Codex's plan usage, as Plaza Points
+//   usage   what is left of each plan's limits (Claude, Codex, Antigravity, …), as Plaza Points
 //   flash   a card glows pink while its agent needs you
 //   badge   the Dock icon counts the agents that need you
 //   motion  moving pictures: a working card's picture, and the chip's flip

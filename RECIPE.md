@@ -46,8 +46,11 @@ Top to bottom:
     full the agent's context is, when known.
   - A dashed **slot** with a + after the shown space's cards: a new tab there.
   - At the right: a tomato **starburst sticker** "N NEED YOU" (mint "N DONE"
-    when nobody waits; absent when neither); the **Plaza Points** card (Claude
-    and Codex: icon, a 44 px meter of what's left, a percentage); an LCD
+    when nobody waits; absent when neither); the **Plaza Points** card (a
+    row a provider: icon and name; a column a kind of limit: 5 HR, DAY, WEEK,
+    MONTH; each cell a 36 px gauge with the percent left written in it,
+    orange under 30%, pink under 15%; without the names, and with 32 px
+    gauges, when the hand would otherwise fold a space away); an LCD
     **clock** with 営業中 25H under it; the window's minimize, maximize and
     close keys.
 - **Table** (`tab: "active"`, 12 px gap, padding 10/12, `lone: true`). Each
@@ -63,8 +66,15 @@ A space's suit comes from its place in Herdr's order: ♠ ♥ ♦ ♣ ★ ☾, t
 Hearts and diamonds are red, the star cobalt, the moon teal, the rest ink.
 
 A program's brand: Claude Code → Crystal Claude; Codex → KODEX Moments; Pi →
-HOT π; Antigravity → ANTI-GRAVY; Hermes → HERMY'S; a shell → SEA SHELL;
-anything else → No Name Brand with the program's name printed over it. The art is pixel art drawn at 1x and saved at 2x.
+HOT π; oh-my-pi → OH MY π; Antigravity → ANTI-GRAVY; Hermes → HERMY'S; Gemini
+→ GEMINT; OpenCode → OPEN CODE; Cursor → KURSOR; Copilot → CO-PILOT; Grok →
+GROK ROCKS; Amp → AMPED; goose → LOOSE GOOSE; DeepSeek → DEEP SEEK; Kimi →
+KIMI; Kiro → KIRO BOO!; Qoder → QODER OATS; Crush → KRUSH; Ollama → OH LLAMA;
+a shell → SEA SHELL; anything else → No Name Brand with the program's name
+printed over it. A brand is found by the program's key in Herdr's table, else
+the name its agent reports, else the first word of its name (`kit.js`
+`BRANDS`). A banner is 124 × 48: a picture in the top 26 px, the name at 2x
+in the bottom 22, which is all a resting card shows. The art is pixel art drawn at 1x and saved at 2x.
 
 **Reels** (`reel.js`): each brand but the shell has a short loop, drawn by
 `brands.py` as one PNG with every frame side by side (`img/reel-<brand>.png`,
@@ -189,11 +199,19 @@ the chip's flip off.
   opens the notice again as a frameless `kind: "window"` overlay (it doesn't
   take the keyboard) and closes itself. A notice closes after its timeout (8 s
   by default).
-- **Plaza Points**: every 5 minutes `exec` runs a shell script on the machine
-  with the most agents; it reads the Claude and Codex CLI logins there and
-  asks each service's usage endpoint. Tokens stay on that machine; the result
-  is shared `vw.usage`. The card's menu lists each limit, what's left and when
-  it resets, with Check Now.
+- **Plaza Points** (`usage.js`): every 5 minutes `exec` runs a shell script on
+  each machine, the one with the most agents first. It asks Claude's and
+  Codex's usage endpoints with the logins their CLIs keep there, and runs
+  `omp usage --json --redact` and `agy usage --json` where those are
+  installed. Tokens stay on that machine. Claude's is taken from after
+  `"claudeAiOauth"` in its login file: the file's first `"accessToken"`
+  belongs to an MCP server. Every answer becomes one shape, shared `vw.usage`
+  = `{ list, from }`, a service being `{ key, name, plan, windows: [{ kind,
+  label, pct, resets }] }`; `kind` (hours, day, week, month) comes from the
+  window's length and picks its column, and a cell shows the fullest window
+  of its kind. A provider is taken from the first machine that knows it, and
+  from its own CLI before oh-my-pi's copy. The card's menu lists each limit,
+  what's left and when it resets, with Check Now.
 - **Zoom**: sizes written in the mod scale with `settings().zoom`; measured
   bounds and overlay positions are window px and are converted at the edges.
 - **Mod commands** (for `keys.json`): `vaporwave.start`, `vaporwave.next`,

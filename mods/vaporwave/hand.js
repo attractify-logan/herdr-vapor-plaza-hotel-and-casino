@@ -17,7 +17,7 @@
 //             that shows under the pointer (or a middle click) closes it
 //   +         deals a new tab into the shown space
 //   right     a sale sticker counting who needs you (click: go to the next
-//             one), Claude's and Codex's plan usage as Plaza Points, the
+//             one), what is left of each plan's limits as Plaza Points, the
 //             clock, and the window's own keys
 //
 // When the hand is too full to fan every space out, the other spaces fold
@@ -31,7 +31,7 @@ import {
   A, C, PX, ICON, GLYPH, STATUS_WORD, HAND_H, zoom, unzoom, scaled, viewport, capButton, statusMark, gauge, signText, suitOf, suitIcon, brandOf, ago, contextLevels,
   programIcon, tabLabel, leadProgram, agentName, withStatus, openMenu, closeMenus, shortcut, pref, spaceItems, newSpaceItems, perform, openSheet, askCloseTab, CHIP_FLIP,
 } from "./kit.js";
-import { refreshUsage, usageIcons, usageItems, topPct } from "./usage.js";
+import { refreshUsage, usageIcons, usageItems, usageList, usageSentence, usedOf, leftOf, topPct, KINDS } from "./usage.js";
 import Reel, { FRAME_MS, tick } from "./reel.js";
 import { table, tableFromLayout, tableSig, setTable, showTable, layTab, pickUp, clearTable, tabTerminals, tabOfTerminal, selectTab, TABLE_MAX } from "./table.js";
 
@@ -49,6 +49,10 @@ const DRAG_START = 6;
 // that the other spaces fold into their decks, and floor is the least one shows.
 // open: the least shown of the card that is showing, or of one that needs you.
 const CARD = { w: 134, gap: 6, strip: 46, floor: 26, open: 84 };
+// The points card: the widths of a service's name, of one gauge and of the gap between
+// them; the same for the tight card (icons, no names), which it becomes when the hand would
+// otherwise have to fold a space away; how many services it lists.
+const POINTS = { name: 74, cell: 36, gap: 5, tight: { name: 28, cell: 32, gap: 3 }, rows: 5 };
 /** A head start for a card's reel, from its tab's id, so two cards of one brand don't move as one. */
 const headStart = (id) => [...String(id)].reduce((n, ch) => (n * 31 + ch.charCodeAt(0)) % 9973, 7) % 60;
 const DECK_MIN = 58;
@@ -442,7 +446,7 @@ export default class Hand {
           { sep: true },
           { label: "Japanese on the Signs", checked: pref("kana"), act: { pref: ["kana", !pref("kana")] } },
           { label: "Moving Pictures", checked: pref("motion"), act: { pref: ["motion", !pref("motion")] } },
-          { label: "Plaza Points (Plan Usage)", checked: pref("usage"), act: { pref: ["usage", !pref("usage")] } },
+          { label: "Plaza Points (Plan Limits Left)", checked: pref("usage"), act: { pref: ["usage", !pref("usage")] } },
           { label: "Glow When an Agent Needs You", checked: pref("flash"), act: { pref: ["flash", !pref("flash")] } },
           { label: "Count on the Dock Icon", checked: pref("badge"), act: { pref: ["badge", !pref("badge")] } },
           { sep: true },
@@ -866,33 +870,89 @@ export default class Hand {
       });
   }
 
-  /** Plan usage as a loyalty card: what's left of each service's tightest limit. */
-  points(u) {
-    const rows = [
-      ["claude", u?.claude],
-      ["codex", u?.codex],
-    ]
-      .map(([key, s]) => {
-        const used = topPct(s);
-        if (used === null) return null;
-        const left = Math.max(0, Math.round(100 - used));
-        const icon = usageIcons()[key];
-        return h_flex()
-          .flex_none()
-          .h(13)
-          .gap(4)
-          .items_center()
-          .child(icon ? programIcon(icon, 11) : div().w(11))
-          .child(gauge(left, 44, 7, { left: true }))
-          .child(div().text_color(C.ink).child(`${left}%`));
-      })
-      .filter(Boolean);
-    if (!rows.length) return null;
-    return div()
+  /** Plan usage as a loyalty card: what is left of every service's limits, one row a
+   *  service and one column a kind of limit (5-hour, daily, weekly), so each number sits
+   *  under its heading. A cell is a little gauge with the percent left written in it; it
+   *  turns orange under 30% and pink under 15%. tight: no names, only icons, and narrower
+   *  gauges. Returns { el, w, tight }, or null when no service answered. */
+  points(u, tight) {
+    let list = usageList(u).filter((s) => s.windows.length);
+    if (!list.length) return null;
+    // Room for five rows: the five nearest their limits, in their usual order.
+    if (list.length > POINTS.rows) {
+      const keep = new Set([...list].sort((a, b) => topPct(b) - topPct(a)).slice(0, POINTS.rows));
+      list = list.filter((x) => keep.has(x));
+    }
+    const cols = KINDS.filter(([kind]) => list.some((x) => usedOf(x, kind) !== null));
+    const icons = usageIcons();
+    const M = tight ? POINTS.tight : POINTS;
+    const name = M.name;
+    const w = 14 + name + cols.length * (M.cell + M.gap);
+    const cell = (used) => {
+      if (used === null) return div().flex_none().w(M.cell).h(13);
+      const left = leftOf(used);
+      const low = used >= 85;
+      const fill = Math.max(0, Math.min(M.cell - 2, Math.round(((M.cell - 2) * left) / 100)));
+      return div()
+        .relative()
+        .flex_none()
+        .w(M.cell)
+        .h(13)
+        .bg("#ffffff")
+        .border(1)
+        .border_color(low ? C.need : C.ink)
+        .when(fill > 0, (el) =>
+          el.child(
+            div()
+              .absolute()
+              .top(0)
+              .left(0)
+              .w(fill)
+              .h(11)
+              .bg(low ? "#ffc4d8" : used >= 70 ? "#ffd49a" : "#c5d0f7"),
+          ),
+        )
+        .child(
+          h_flex()
+            .absolute()
+            .top(0)
+            .left(0)
+            .right(0)
+            .bottom(0)
+            .items_center()
+            .justify_center()
+            .pb(1)
+            .line_height("11px")
+            .when(low, (el) => el.font_weight(700))
+            .text_color(low ? C.red : C.ink)
+            .child(`${left}%`),
+        );
+    };
+    const rows = list.map((x) =>
+      h_flex()
+        .id(`hand-points-${x.key}`)
+        .flex_none()
+        .h(13)
+        .gap(M.gap)
+        .items_center()
+        .child(
+          h_flex()
+            .flex_none()
+            .w(name)
+            .gap(4)
+            .items_center()
+            .overflow_hidden()
+            .child(icons[x.key] ? programIcon(icons[x.key], 11) : tight ? div().flex_none().text_color(C.ink).child(x.name.slice(0, 2)) : div().flex_none().w(11))
+            .when(!tight, (el) => el.child(div().flex_1().min_w(0).overflow_hidden().whitespace_nowrap().text_ellipsis().text_color(C.ink).child(x.name))),
+        )
+        .children(cols.map(([kind]) => cell(usedOf(x, kind))))
+        .tooltip(usageSentence(x)),
+    );
+    const el = div()
       .id("hand-points")
       .relative()
       .flex_none()
-      .w(112)
+      .w(w)
       .h(22 + rows.length * 14 + 3)
       .child(div().absolute().top(3).left(0).right(0).bottom(0).rounded_b(7).bg(C.shadow))
       .child(
@@ -908,18 +968,37 @@ export default class Hand {
           .border(1)
           .border_color(C.ink)
           .hover((x) => x.bg(C.creamHi))
-          .px(7)
+          .px(6)
           .pt(3)
           .gap(1)
-          .child(div().flex_none().whitespace_nowrap().font_weight(700).text_color(C.cobalt).child("PLAZA POINTS"))
+          .child(
+            h_flex()
+              .id("hand-points-h")
+              .flex_none()
+              .h(13)
+              .gap(M.gap)
+              .items_center()
+              .child(
+                div()
+                  .flex_none()
+                  .w(name)
+                  .overflow_hidden()
+                  .whitespace_nowrap()
+                  .font_weight(700)
+                  .text_color(C.cobalt)
+                  .child(tight ? "LEFT" : "POINTS LEFT"),
+              )
+              .children(cols.map(([, head]) => h_flex().flex_none().w(M.cell).justify_center().whitespace_nowrap().text_color(C.inkDim).child(head)))
+              .tooltip("Plaza Points, your players' club card: the percent left of each plan's limits. Click for when each one resets."),
+          )
           .children(rows),
       )
-      .tooltip("Your players' club card: what is left of your Claude and Codex plan limits. Click for details.")
       .on_mouse_down("left", (e, cx) => {
         cx.stop_propagation();
         closeMenus();
         openMenu(usageItems(), e.bounds ? { below: e.bounds } : { x: e.position.x, y: e.position.y }, { owner: "usage" });
       });
+    return { el, w, tight: Boolean(tight) };
   }
 
   render(_cx) {
@@ -956,8 +1035,10 @@ export default class Hand {
     const right = [];
     if (need > 0) right.push(this.sticker(need, need === 1 ? "NEEDS YOU" : "NEED YOU", C.tomato, "#ffffff", { goto: "blocked" }, "Go to the agent that has waited longest"));
     else if (done > 0) right.push(this.sticker(done, "DONE", C.mint, C.ink, { goto: "done" }, "Go to an agent that finished"));
-    const points = u ? this.points(u) : null;
-    if (points) right.push(points);
+    // The points card goes here: it is made below, once the hand knows how much room it can spare.
+    const pointsAt = right.length;
+    const W = this.size ? unzoom(this.size.width) : viewport() ? unzoom(viewport().width) : 1400;
+    let points = u ? this.points(u, false) : null;
     right.push(
       div()
         .id("hand-clock")
@@ -1001,12 +1082,11 @@ export default class Hand {
         .child(capButton("wc-max", win?.maximized ? GLYPH.restore : GLYPH.max, () => run("window.maximize"), win?.maximized ? "Restore" : "Maximize"))
         .child(capButton("wc-x", GLYPH.x, () => run("window.close"), "Close the window (agents keep running)")),
     );
-    const rightW = (need > 0 || done > 0 ? 66 + 8 : 0) + (points ? 112 + 8 : 0) + 74 + 8 + 60;
+    const rightW = () => (need > 0 || done > 0 ? 66 + 8 : 0) + (points ? points.w + 8 : 0) + 74 + 8 + 60;
 
     // What fits. Every space fanned out if there's room; else only the shown one, and
     // from the others just the cards that want you.
-    const W = this.size ? unzoom(this.size.width) : viewport() ? unzoom(viewport().width) : 1400;
-    const room = Math.max(200, W - 10 - 62 - 8 - rightW - 8 - 8);
+    let room = Math.max(200, W - 10 - 62 - 8 - rightW() - 8 - 8);
     const groups = all.map((s) => {
       const tabs = s.tabs.filter((t) => !t.settled || (s.active && t.active));
       return { s, tabs: tabs.map((t) => ({ t, f: this.facts(s, t, ags, listed, terms) })), away: s.tabs.length - tabs.length };
@@ -1052,6 +1132,13 @@ export default class Hand {
       return { step: b, tail: b, k, short, under, opens };
     };
     let { step, tail, k } = fit();
+    // The points card gives up its names before any space has to fold away.
+    if (points && step < CARD.strip) {
+      points = this.points(u, true);
+      room = Math.max(200, W - 10 - 62 - 8 - rightW() - 8 - 8);
+      ({ step, tail, k } = fit());
+    }
+    if (points) right.splice(pointsAt, 0, points.el);
     // Not enough room: other spaces fold into their decks one at a time, the quiet ones
     // first, then from the right. A card that needs you, or has finished, stays dealt.
     const wants = (x) => x.f.status === "blocked" || x.f.status === "done" || this.T.tabs.includes(x.t.id);
