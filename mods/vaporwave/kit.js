@@ -1,56 +1,53 @@
-// Vapor 95's kit: colours, bevels, buttons, status lights, gauges, menus and
-// the small helpers every role shares.
+// Vapor Plaza's kit: colours, card stock, buttons, status lights, gauges,
+// menus and the small helpers every role shares.
 //
 // The one rule of the look, which everything here serves:
-//   raised  = warm sand plastic, with Windows 95's two-step bevel
-//   sunken  = night glass (lists, terminals), a little see-through
-//   light   = the pink > violet > cyan gradient, for what has the keyboard
+//   cream card stock  = something you can click (cards, buttons, menus)
+//   the pool at night = something you read (terminals, fields)
+//   sign yellow       = where you are (the card on the table, the menu row)
+//   pink, and height  = an agent needs you
 
 import { div, svg, image, PathBuilder, Background } from "gpui-kit";
 import { h_flex } from "gpui-base";
 import { settings, shared, setShared, run, layout, openOverlay, closeOverlay, exec, agents, spaces, panes, terminals, keys, machines, pickFolder } from "herdr";
 
 export const A = "mods/vaporwave";
-/** The system voice: captions, buttons, menus, tabs, the taskbar. */
+/** The system voice: cards, buttons, menus. */
 export const PX = "Pixelated MS Sans Serif";
-/** Your voice: names you gave things, and anything long. */
+/** Your voice: anything long. */
 export const UI = "Tahoma";
+/** The signs: heavy, slanted, yellow. */
+export const SIGN = "Arial Black";
 
 export const C = {
-  // sand, raised
-  sandHi: "#fff8ee",
-  sandLite: "#f1e6d6",
-  sand: "#e2d3bf",
-  sandDeep: "#cfbda8",
-  sandSh: "#9d8791",
-  plum: "#3b2648",
-  ink: "#24152f",
-  inkDim: "#6c5a70",
-  inkOff: "#a3929c",
-  field: "#1d1233",
-  // night, sunken
-  night: "#160e28",
-  glass: "#150c29d9",
-  night2: "#2a1a4a",
-  moon: "#f3e7da",
-  moonDim: "#b3a3c0",
-  moonOff: "#8a7b9c",
-  // light
-  pink: "#ff4fa0",
-  violet: "#8b4fe8",
-  cyan: "#22cfd6",
-  selA: "#7a45e0",
-  selB: "#1fc4cc",
-  offA: "#7d6c86",
-  offB: "#a898ac",
-  teal95: "#008080",
-  sun: "#ffd76a",
-  rose: "#ff7ab8",
+  // card stock, clickable
+  cream: "#f6eed9",
+  creamHi: "#fffaf0",
+  creamLo: "#e6d9bb",
+  grout: "#b3a585",
+  ink: "#1b1638",
+  inkDim: "#5d5676",
+  inkOff: "#a29bb0",
+  // the pool at night, readable
+  water: "#061a26",
+  glass: "#061a26e6",
+  field: "#0b2a38",
+  moon: "#e6f3ee",
+  moonDim: "#8fb3b0",
+  moonOff: "#5f8582",
+  // signs
+  yellow: "#ffd21f",
+  yellowHi: "#ffe574",
+  cobalt: "#1f44d6",
+  cobaltLo: "#16309c",
+  tomato: "#e2382c",
+  teal: "#2c8a86",
+  red: "#d42c3c",
   // status
-  need: "#ff3f7f",
-  done: "#3ee6a8",
-  work: "#ffb347",
-  idle: "#8d7fa3",
+  need: "#ff3d7f",
+  done: "#17b890",
+  mint: "#4fe0b5",
+  shadow: "#00000099",
 };
 
 export const ICON = {
@@ -58,8 +55,9 @@ export const ICON = {
   net: `${A}/icons/folder-net.svg`,
   dos: `${A}/icons/dos.svg`,
   pc: `${A}/icons/pc.svg`,
-  logo: `${A}/icons/logo.svg`,
-  banner: `${A}/img/banner@2x.png`,
+  chip: `${A}/img/chip.png`,
+  banner: `${A}/img/banner.png`,
+  burst: `${A}/icons/burst.svg`,
 };
 
 export const GLYPH = {
@@ -78,10 +76,14 @@ export const GLYPH = {
   find: `${A}/icons/find.svg`,
   gear: `${A}/icons/gear.svg`,
   sun: `${A}/icons/sun.svg`,
+  up: `${A}/icons/up.svg`,
 };
 
 /** Herdr's status words, as people read them. */
 export const STATUS_WORD = { working: "Working", blocked: "Needs you", done: "Done", idle: "Idle" };
+
+/** The hand's height (the layout's hand block): menus and notices open below it. */
+export const HAND_H = 92;
 
 // ---- zoom
 //
@@ -146,155 +148,112 @@ export function vfill(top, bottom) {
   return window.paint_path(rect(), grad(180, top, bottom)).absolute().top(0).left(0).size_full();
 }
 
-/** The brand gradient across a (relative) parent: pink, violet, cyan. off: the dusty mauve of what isn't focused. */
-export function brand(on = true) {
-  if (!on) return hfill(C.offA, C.offB);
-  return h_flex()
-    .absolute()
-    .top(0)
-    .left(0)
-    .size_full()
-    .child(div().relative().flex_1().h_full().child(hfill(C.pink, C.violet)))
-    .child(div().relative().flex_1().h_full().child(hfill(C.violet, C.cyan)));
-}
-
-/** The selection fill, the gradient's cool half, so pink stays for attention. */
-export function selected() {
-  return hfill(C.selA, C.selB);
-}
-
-/** A soft sheen on the top part of a (relative) parent of height h. */
-export function gloss(h, strength = "66") {
-  return div()
-    .absolute()
-    .top(0)
-    .left(0)
-    .w_full()
-    .h(Math.round(h * 0.55))
-    .child(vfill(`#ffffff${strength}`, "#ffffff00"));
-}
-
-/** Windows' 1 px dither over a (relative) parent: the look of a button that stays in. */
-export function dither(color = C.sandHi) {
-  const k = `d${color},${zoom()}`;
-  let g = KEPT.grads.get(k);
-  if (!g) {
-    g = Background.checkerboard(color, Math.max(1, zoom()));
-    KEPT.grads.set(k, g);
-  }
-  return window.paint_path(rect(), g).absolute().top(0).left(0).size_full();
-}
-
-function oval(w, h, x = 0, y = 0) {
-  const k = `o${w},${h},${x},${y}`;
-  let p = KEPT.paths.get(k);
-  if (!p) {
-    if (KEPT.paths.size > 800) KEPT.paths.clear();
-    const rx = w / 2;
-    const ry = h / 2;
-    p = PathBuilder.fill()
-      .move_to(x, y + ry)
-      .arc_to(rx, ry, 0, false, true, x + w, y + ry)
-      .arc_to(rx, ry, 0, false, true, x, y + ry)
-      .close()
-      .build();
-    KEPT.paths.set(k, p);
-  }
-  return p;
-}
-
-function paint(path, bg, w, h) {
-  return window.paint_path(path, bg).absolute().top(0).left(0).w(w).h(h);
-}
-
-// ---- bevels
-
-// Layers from the outside in: [right and bottom, top and left].
-const BEVEL = {
-  raised: [[C.plum, C.sandHi], [C.sandSh, C.sandLite]],
-  pressed: [[C.sandHi, C.plum], [C.sandLite, C.sandSh]],
-  window: [[C.plum, C.sandLite], [C.sandSh, C.sandHi]],
-  field: [[C.sandHi, C.sandSh], [C.sandLite, C.plum]],
-  well: [[C.sandHi, C.sandSh]],
-  thin: [[C.sandSh, C.sandHi]],
-};
+// ---- card stock
+//
+// Everything clickable is a piece of cream card with an ink outline and a hard
+// shadow under it, the way a card sits on a table. Pressing one pushes it down
+// onto its shadow.
 
 /**
- * Wraps content in a bevel. o: { id, press (the kind shown while held; needs
- * id), bg, pad: n | [y, x], center }. Chain size and flex on the result. With
- * no bg the middle stays clear, so the wallpaper shows through a frame.
+ * A piece of card. o: { id, press (sinks while held; needs id), bg, r (corner),
+ * sh (shadow depth), shadow (its colour), outline, pad: n | [y, x], hover }.
+ * The shadow is inside the box it returns: size the result, not the face.
+ */
+export function slab(content, o = {}) {
+  const r = o.r ?? 7;
+  const sh = o.sh ?? 3;
+  const pad = Array.isArray(o.pad) ? o.pad : [o.pad ?? 0, o.pad ?? 0];
+  let face = div()
+    .relative()
+    .flex()
+    .flex_col()
+    .flex_1()
+    .min_w(0)
+    .min_h(0)
+    .rounded(r)
+    .bg(o.bg ?? C.cream)
+    .border(1)
+    .border_color(o.outline ?? C.ink)
+    .py(pad[0])
+    .px(pad[1]);
+  if (o.id && (o.press || o.hover)) {
+    face = face.id(`${o.id}~f`);
+    if (o.hover) face = face.hover((s) => s.bg(o.hover));
+    if (o.press) face = face.active((s) => s.top(sh));
+  }
+  return div()
+    .relative()
+    .flex()
+    .flex_col()
+    .pb(sh)
+    .child(div().absolute().top(sh).left(0).right(0).bottom(0).rounded(r).bg(o.shadow ?? C.shadow))
+    .child(face.child(content));
+}
+
+/**
+ * Old name, kept for the dialogs: a "window" is a big slab, a "field" is a
+ * sunken well of pool water, "well" is a dip in the card.
  */
 export function bevel(kind, content, o = {}) {
-  const layers = BEVEL[kind] ?? [];
-  const held = o.press ? BEVEL[o.press] : null;
   const pad = Array.isArray(o.pad) ? o.pad : [o.pad ?? 0, o.pad ?? 0];
-  let inner = div().relative().flex().flex_col().flex_1().min_w(0).min_h(0).pt(pad[0]).pb(pad[0]).pl(pad[1]).pr(pad[1]);
-  if (o.bg) inner = inner.bg(o.bg);
-  if (o.center) inner = inner.items_center().justify_center();
-  // Held: the face moves a pixel down and right, as a real key does.
-  if (o.id && held)
-    inner = inner.id(`${o.id}~c`).active((s) =>
-      s
-        .pt(pad[0] + 1)
-        .pb(Math.max(0, pad[0] - 1))
-        .pl(pad[1] + 1)
-        .pr(Math.max(0, pad[1] - 1)),
-    );
-  let el = inner.child(content);
-  const press = Boolean(o.id && held);
-  for (let i = layers.length - 1; i >= 0; i--) {
-    const [rb, tl] = layers[i];
-    const [hrb, htl] = press ? held[i] ?? held[held.length - 1] : [rb, tl];
-    let a = (press ? div().id(`${o.id}~t${i}`) : div()).flex().flex_col().flex_1().min_w(0).min_h(0).border_t(1).border_l(1).border_color(tl);
-    let b = (press ? div().id(`${o.id}~b${i}`) : div()).flex().flex_col().min_w(0).min_h(0).border_r(1).border_b(1).border_color(rb);
-    if (press) {
-      a = a.active((s) => s.border_color(htl));
-      b = b.active((s) => s.border_color(hrb));
-    }
-    b = b.child(a.child(el));
-    if (i > 0) b = b.flex_1();
-    el = b;
-  }
-  return el;
+  if (kind === "window") return slab(content, { bg: o.bg ?? C.cream, r: 9, sh: 4, pad: 0 });
+  const inner = div().relative().flex().flex_col().flex_1().min_w(0).min_h(0).py(pad[0]).px(pad[1]).child(content);
+  if (kind === "field") return div().flex().flex_col().rounded(4).bg(o.bg ?? C.field).border(1).border_color(C.ink).child(inner);
+  return div().flex().flex_col().rounded(4).bg(o.bg ?? C.creamLo).border(1).border_color(C.grout).child(inner);
 }
 
 /**
- * A push button. content: a string (the pixel font) or an element. o: { w, h,
- * minW, maxW, grow, pad: [y, x], toggled (stays in), primary (the plum
- * outline), disabled, bold, gloss (false: none), under (a layer beneath the
- * label), tooltip, onDown(e, cx), onRight(e, cx) }.
+ * A push button: chunky, outlined, on its own shadow. content: a string (the
+ * pixel font) or an element. o: { w, h, minW, maxW, grow, pad: [y, x], r,
+ * toggled (stays down), primary (sign yellow), disabled, bg, fg, tooltip,
+ * onDown(e, cx), onRight(e, cx) }. The box it returns is h + 2 tall.
  */
 export function button(id, content, onClick, o = {}) {
-  const kind = o.toggled ? "pressed" : "raised";
-  const h = o.h ?? 23;
+  const h = o.h ?? 22;
+  const sh = 2;
+  const r = o.r ?? 5;
+  const pad = o.pad ?? [0, 10];
+  const bg = o.toggled ? C.creamLo : o.bg ?? (o.primary ? C.yellow : C.creamHi);
   const text =
     typeof content === "string"
       ? div()
-          .relative()
           .whitespace_nowrap()
-          .text_color(o.disabled ? C.inkOff : C.ink)
-          .when(Boolean(o.bold), (el) => el.font_weight(700))
+          .font_weight(700)
+          .text_color(o.disabled ? C.inkOff : o.fg ?? C.ink)
           .child(content)
       : content;
-  // The padding is the face's, so the sheen and the dither run edge to edge.
-  const pad = o.pad ?? [0, 8];
-  const face = h_flex().relative().flex_1().min_w(0).py(pad[0]).px(pad[1]).items_center().justify_center().gap(4).child(text);
-  const body = div()
+  let face = h_flex()
+    .relative()
+    .flex_none()
+    .w_full()
+    .h(h)
+    .rounded(r)
+    .bg(bg)
+    .border(1)
+    .border_color(o.disabled ? C.grout : C.ink)
+    .py(pad[0])
+    .px(pad[1])
+    .items_center()
+    .justify_center()
+    .gap(4)
+    .child(text);
+  if (o.toggled) face = face.top(sh);
+  else if (!o.disabled)
+    face = face
+      .id(`${id}~f`)
+      .hover((s) => s.bg(o.primary ? C.yellowHi : o.bg ? o.bg : "#ffffff"))
+      .active((s) => s.top(sh));
+  let b = div()
+    .id(`${id}~btn`)
     .relative()
     .flex()
-    .flex_1()
-    .min_w(0)
-    .when(o.toggled === true, (el) => el.child(dither()))
-    .when(!o.toggled && o.gloss !== false, (el) => el.child(gloss(h - 4)))
-    .when(Boolean(o.under), (el) => el.child(o.under))
+    .flex_col()
+    .h(h + sh)
+    .font_family(PX)
+    .text_size(11)
+    .line_height("13px")
+    .child(div().absolute().top(sh).left(0).right(0).h(h).rounded(r).bg(o.disabled ? C.grout : C.ink))
     .child(face);
-  let b = bevel(kind, body, {
-    id: o.disabled ? undefined : id,
-    press: o.disabled || o.toggled ? undefined : "pressed",
-    bg: o.toggled ? C.sandDeep : o.bg ?? C.sand,
-  });
-  if (o.primary) b = div().flex().flex_col().border_1().border_color(C.plum).child(b.flex_1());
-  b = b.id(`${id}~btn`).h(h).font_family(PX).text_size(11);
   // grow: share the row with its neighbours, between minW and maxW.
   b = o.grow ? b.flex_1().min_w(o.minW ?? 0).max_w(o.maxW ?? 400) : b.flex_none();
   if (o.w) b = b.w(o.w);
@@ -310,7 +269,7 @@ export function button(id, content, onClick, o = {}) {
       cx.stop_propagation();
       o.onRight(e, cx);
     });
-  // The click is the button's alone: what it sits on (a row, a notice) doesn't also act.
+  // The click is the button's alone: what it sits on (a card, a notice) doesn't also act.
   if (!o.disabled && onClick)
     b = b.on_click((e, cx) => {
       cx.stop_propagation();
@@ -319,66 +278,85 @@ export function button(id, content, onClick, o = {}) {
   return b;
 }
 
-/** One of the small caption buttons (16 x 14): a glyph on a sand key. */
+/** One of the small keys on a card's top edge (18 x 15, 17 with its shadow): a glyph. */
 export function capButton(id, glyph, onClick, tooltip, o = {}) {
-  return button(id, svg(glyph).w(o.gw ?? 8).h(o.gh ?? 7).text_color(o.color ?? C.ink), onClick, { w: o.w ?? 16, h: o.h ?? 14, pad: [0, 0], gloss: false, tooltip });
+  return button(id, svg(glyph).w(o.gw ?? 8).h(o.gh ?? 7).text_color(o.color ?? C.ink), onClick, { w: o.w ?? 18, h: o.h ?? 15, r: 4, pad: [0, 0], tooltip, bg: o.bg });
 }
 
-/** An etched line: vertical (in bars) or horizontal (menus, dialogs). */
+/** A grout line: vertical (in rows) or horizontal (menus, dialogs). */
 export function etch(vertical = false) {
-  return vertical
-    ? h_flex().flex_none().child(div().w(1).h_full().bg(C.sandSh)).child(div().w(1).h_full().bg(C.sandHi))
-    : div().flex().flex_col().flex_none().w_full().child(div().h(1).w_full().bg(C.sandSh)).child(div().h(1).w_full().bg(C.sandHi));
+  return vertical ? div().flex_none().w(1).h_full().bg(C.grout) : div().flex_none().w_full().h(1).bg(C.grout);
 }
 
 /**
- * A caption bar: the gradient when it has the keyboard, dusty mauve when not.
- * o: { id, h, on, icon (element), title, right: [elements] }.
+ * The sign along the top of a dialog or a notice: yellow, with its title in
+ * ink. o: { id, h, on (false: plain card), title, right: [elements], r }.
  */
 export function caption(o) {
-  const h = o.h ?? 20;
+  const h = o.h ?? 24;
   return h_flex()
     .id(o.id)
     .relative()
     .flex_none()
     .w_full()
     .h(h)
-    .pl(4)
-    .pr(2)
-    .gap(5)
+    .pl(9)
+    .pr(4)
+    .gap(6)
     .items_center()
+    .rounded_t(o.r ?? 8)
+    .bg(o.on === false ? C.creamLo : C.yellow)
+    .border_b(1)
+    .border_color(C.ink)
     .font_family(PX)
     .text_size(11)
-    .child(brand(o.on !== false))
-    .child(gloss(h, "50"))
-    .when(Boolean(o.icon), (el) => el.child(div().relative().flex_none().child(o.icon)))
+    .line_height("13px")
+    .when(Boolean(o.icon), (el) => el.child(div().flex_none().child(o.icon)))
     .child(
       div()
-        .relative()
         .flex_1()
         .min_w(0)
-        .h(13)
-        // The title over its own shadow, so it reads on pink and on cyan.
-        .child(div().absolute().top(1).left(1).w_full().truncate().font_weight(700).line_height("13px").text_color("#24152f8c").child(o.title ?? ""))
-        .child(div().absolute().top(0).left(0).w_full().truncate().font_weight(700).line_height("13px").text_color("#ffffff").child(o.title ?? "")),
+        .truncate()
+        .font_weight(700)
+        .text_color(C.ink)
+        .child(o.title ?? ""),
     )
-    .children((o.right ?? []).map((el) => div().relative().flex_none().child(el)));
+    .children((o.right ?? []).map((el) => div().flex_none().child(el)));
+}
+
+/** The fill of the menu row the keyboard is on: a strip of sign yellow. */
+export function selected() {
+  return div().absolute().top(0).left(0).right(0).bottom(0).rounded(4).bg(C.yellow).border(1).border_color(C.ink);
+}
+
+/** Lettering for signs: heavy and slanted, over its own hard shadow. o: { color, shadow, drop }. */
+export function signText(text, size = 16, o = {}) {
+  const d = o.drop ?? Math.max(1, Math.round(size / 9));
+  const line = () =>
+    div()
+      .whitespace_nowrap()
+      .font_family(SIGN)
+      .italic()
+      .font_weight(900)
+      .text_size(size)
+      .line_height(`${Math.round(size * 1.1)}px`);
+  return div()
+    .relative()
+    .flex_none()
+    .pr(d)
+    .pb(d)
+    .child(line().absolute().top(d).left(d).text_color(o.shadow ?? C.ink).child(text))
+    .child(line().relative().text_color(o.color ?? C.yellow).child(text));
 }
 
 // ---- status lights
 //
-//   Needs you  a pink glass bead with a halo that breathes
-//   Done       a mint bead, still
+//   Needs you  a pink bead with a halo that breathes
+//   Done       a green bead with a tick, still
 //   Working    a small sun, turning slowly
-//   Idle       a dim bead, only where a mark is needed
+//   Idle       nothing, or a dim dot where a mark is needed
 
-const BEAD = {
-  blocked: ["#8e0f3c", "#ffb0cb", "#ff3f7f", "#c4124f"],
-  done: ["#0a6b48", "#d2ffee", "#3ee6a8", "#0d9a68"],
-  idle: ["#4b3f5e", "#d6cce2", "#8d7fa3", "#5d5072"],
-};
-
-/** A status light. o.on: "night" (lists) or "sand" (bars); o.idle: draw idle too. */
+/** A status light. o.on: "water" (on the dark) or "cream"; o.idle: draw idle too; o.still: no halo. */
 export function statusMark(status, o = {}) {
   const s = o.size ?? 12;
   if (status === "working")
@@ -386,19 +364,27 @@ export function statusMark(status, o = {}) {
       .flex_none()
       .w(s + 1)
       .h(s + 1)
-      .text_color(o.on === "sand" ? "#c96a12" : C.sun)
+      .text_color(o.on === "water" ? C.yellow : C.ink)
       .spin(2600);
-  const b = BEAD[status];
-  if (!b || (status === "idle" && !o.idle)) return div().flex_none().w(s).h(s);
+  if (status !== "blocked" && status !== "done") {
+    if (status === "idle" && o.idle) return div().flex_none().w(s).h(s).flex().items_center().justify_center().child(div().w(6).h(6).rounded(3).bg(C.inkOff));
+    return div().flex_none().w(s).h(s);
+  }
+  const blocked = status === "blocked";
   const bead = div()
     .relative()
     .flex_none()
     .w(s)
     .h(s)
-    .child(paint(oval(s, s), b[0], s, s))
-    .child(paint(oval(s - 2, s - 2, 1, 1), grad(180, b[2], b[3]), s, s))
-    .child(paint(oval((s - 2) * 0.62, (s - 2) * 0.44, 1 + (s - 2) * 0.19, 1.4), grad(180, "#fffffff0", "#ffffff20"), s, s));
-  if (status !== "blocked") return bead;
+    .rounded(s / 2)
+    .bg(blocked ? C.need : C.done)
+    .border(1)
+    .border_color(C.ink)
+    .flex()
+    .items_center()
+    .justify_center()
+    .child(blocked ? svg(GLYPH.bang).w(2).h(Math.max(6, s - 6)).text_color("#ffffff") : svg(GLYPH.check).w(Math.max(6, s - 5)).h(Math.max(5, s - 7)).text_color("#ffffff"));
+  if (!blocked || o.still) return bead;
   // The halo breathes natively; no redraw is spent on it.
   return div()
     .relative()
@@ -412,7 +398,8 @@ export function statusMark(status, o = {}) {
         .left(-3)
         .w(s + 6)
         .h(s + 6)
-        .child(paint(oval(s + 6, s + 6), "#ff3f7f8c", s + 6, s + 6))
+        .rounded((s + 6) / 2)
+        .bg("#ff3d7f8c")
         .loop("opacity", { from: 0, to: 1, period: 1200 }),
     )
     .child(bead);
@@ -439,26 +426,76 @@ export function contextLevels() {
   return out;
 }
 
-/** A small level meter. Cool while there's room, amber from 70% used, pink from 85%.
- *  o.left: pct is what's left (the fill shrinks as it runs out). o.on: "night" | "sand". */
+/** A small level meter. Cobalt while there's room, amber from 70% used, pink from 85%.
+ *  o.left: pct is what's left (the fill shrinks as it runs out). o.on: "water" | "cream". */
 export function gauge(pct, w = 30, h = 7, o = {}) {
   const used = o.left ? 100 - pct : pct;
   const fill = Math.max(0, Math.min(w - 2, Math.round(((w - 2) * pct) / 100)));
-  const [a, b] = used >= 85 ? ["#ffb347", "#ff3f7f"] : used >= 70 ? ["#ffe08a", "#ffae4a"] : [C.cyan, C.violet];
+  const color = used >= 85 ? C.need : used >= 70 ? "#f08a1c" : o.on === "water" ? C.mint : C.cobalt;
   return div()
     .relative()
     .flex_none()
     .w(w)
     .h(h)
-    .bg(o.on === "sand" ? "#3b264830" : "#00000070")
-    .border_1()
-    .border_color(o.on === "sand" ? C.sandSh : "#ffffff38")
-    .when(fill > 0, (el) => el.child(div().absolute().top(0).left(0).w(fill).h(h - 2).child(hfill(a, b))));
+    .bg(o.on === "water" ? "#00000070" : "#ffffff")
+    .border(1)
+    .border_color(o.on === "water" ? "#ffffff50" : C.ink)
+    .when(fill > 0, (el) => el.child(div().absolute().top(0).left(0).w(fill).h(h - 2).bg(color)));
+}
+
+// ---- suits and brands
+//
+// A space is a suit, so a card says where it lives without a word. A program
+// is a brand, printed on the card: made-up names, with the real one beside it.
+
+const SUITS = [
+  ["spade", C.ink],
+  ["heart", C.red],
+  ["diamond", C.red],
+  ["club", C.ink],
+  ["star", C.cobalt],
+  ["moon", C.teal],
+];
+
+/** A space's suit: { name, icon, color }, by its place in Herdr's order. */
+export function suitOf(space) {
+  const [name, color] = SUITS[Math.max(0, (space?.index ?? 1) - 1) % SUITS.length];
+  return { name, icon: `${A}/icons/suit-${name}.svg`, color };
+}
+
+export function suitIcon(suit, size = 10, color = null) {
+  return svg(suit.icon)
+    .flex_none()
+    .w(size)
+    .h(size)
+    .text_color(color ?? suit.color);
+}
+
+const BRANDS = { claude: "claude", "claude-code": "claude", codex: "codex", pi: "pi", antigravity: "gravy", hermes: "hermy" };
+// The colour along each picture's top edge: a card taller than its picture carries on in it.
+const BRAND_TOP = { claude: "#c9f6f1", codex: "#ffc800", pi: "#fff5ea", shell: "#78c8ff", gravy: "#1a1048", hermy: "#f6eed9", generic: "#ffd21f" };
+
+/** A program's brand: { key, img, top, label }. label: text to print on the store-brand card, else null. */
+export function brandOf(program, app = null) {
+  let key = "generic";
+  if (!program || program.shell || program.key === "shell") key = "shell";
+  else key = BRANDS[program.key] ?? BRANDS[app ?? ""] ?? BRANDS[String(program.name ?? "").toLowerCase().split(" ")[0]] ?? "generic";
+  return { key, img: `${A}/img/brand-${key}.png`, top: BRAND_TOP[key], label: key === "generic" ? String(program?.name ?? "Agent").toUpperCase() : null };
+}
+
+/** "2m", "1h 05m": how long ago `since` (epoch ms) was, as of `now`. "" when unknown. */
+export function ago(since, now = Date.now()) {
+  if (!since) return "";
+  const m = Math.max(0, Math.floor((now - since) / 60000));
+  if (m < 1) return "now";
+  if (m < 60) return `${m}m`;
+  const h = Math.floor(m / 60);
+  return h < 24 ? `${h}h ${String(m % 60).padStart(2, "0")}m` : `${Math.floor(h / 24)}d`;
 }
 
 // ---- programs and names
 
-/** A program's icon at size: shells are the MS-DOS prompt. */
+/** A program's icon at size: shells are the prompt. */
 export function programIcon(program, size = 16) {
   if (!program || program.shell || program.key === "shell" || !program.icon) return image(ICON.dos).flex_none().w(size).h(size);
   if (!program.tint) return image(program.icon).flex_none().w(size).h(size);
@@ -467,7 +504,7 @@ export function programIcon(program, size = 16) {
     .flex_none()
     .w(size)
     .h(size)
-    .bg(program.tile ?? C.plum)
+    .bg(program.tile ?? C.ink)
     .flex()
     .items_center()
     .justify_center()
@@ -554,12 +591,13 @@ export function shortcut(action) {
   return CHORDS.map.get(action) ?? "";
 }
 
-// ---- preferences (Start > View), shared "vw.prefs"
-//   kana    small katakana captions beside the sidebar's headings
-//   usage   Claude's and Codex's plan usage in the tray
-//   flash   a space's taskbar button glows pink while an agent there needs you
+// ---- preferences (the menu's View), shared "vw.prefs"
+//   kana    small katakana lines on the signs
+//   usage   Claude's and Codex's plan usage, as Plaza Points
+//   flash   a card glows pink while its agent needs you
+//   badge   the Dock icon counts the agents that need you
 
-export const PREF_DEFAULTS = { kana: true, usage: true, flash: true };
+export const PREF_DEFAULTS = { kana: true, usage: true, flash: true, badge: true };
 
 export function pref(name) {
   return { ...PREF_DEFAULTS, ...(shared("vw.prefs") ?? {}) }[name];
@@ -591,12 +629,12 @@ export function setLook(fields) {
 // checked, disabled, header, sep, sub: [items], icon (a picture's path),
 // program (drawn as its icon), status }].
 
-export const MENU = { row: 22, startRow: 28, sep: 9, frame: 3, banner: 24 };
+export const MENU = { row: 24, startRow: 26, sep: 9, frame: 5, banner: 28, shadow: 4 };
 
 /** A menu's size in design px. */
 export function menuSize(items, start = false) {
   const row = start ? MENU.startRow : MENU.row;
-  let h = MENU.frame * 2;
+  let h = MENU.frame * 2 + MENU.shadow;
   let longest = 0;
   let chord = 0;
   let sub = false;
@@ -610,21 +648,18 @@ export function menuSize(items, start = false) {
     chord = Math.max(chord, (it.shortcut ?? "").length);
     sub = sub || Boolean(it.sub);
   }
-  const w = (start ? MENU.banner : 0) + 30 + longest + (chord ? 22 + chord * 8 : 0) + (sub ? 16 : 0) + 18;
+  const w = (start ? MENU.banner + 4 : 0) + 34 + longest + (chord ? 22 + chord * 8 : 0) + (sub ? 16 : 0) + 18;
   return { w: Math.ceil(Math.min(460, Math.max(start ? 210 : 150, w))), h };
 }
 
-/** The taskbar's height (the layout's taskbar block): menus and notices stay above it. */
-export const TASKBAR_H = 38;
-
-/** The spot for a menu of size (w, h design px) near `at`, kept inside the window and off the taskbar. */
+/** The spot for a menu of size (w, h design px) near `at`, kept inside the window. */
 function fit(at, w, h) {
   const v = viewport();
   const z = zoom();
   let x = at.x;
   let y = at.y;
   if (v) {
-    const floor = v.height - (TASKBAR_H - 2) * z;
+    const floor = v.height - 2;
     if (x + w * z > v.width - 2) x = at.flipX != null ? at.flipX - w * z : v.width - w * z - 2;
     if (y + h * z > floor) y = floor - h * z;
   }
@@ -632,8 +667,8 @@ function fit(at, w, h) {
 }
 
 /**
- * Opens a menu. at: { x, y } in window px, or { above: bounds } to sit on top
- * of what was clicked (the taskbar), or { below: bounds }. o: { start, owner,
+ * Opens a menu. at: { x, y } in window px, or { below: bounds } to hang under
+ * what was clicked (a card, the chip), or { above: bounds }. o: { start, owner,
  * parents (a submenu's chain of overlay ids), first (opened from the keyboard:
  * its first item starts selected) }. Returns its overlay id.
  */
@@ -642,7 +677,7 @@ export function openMenu(items, at, o = {}) {
   const z = zoom();
   let spot = null;
   if (at?.above) spot = fit({ x: at.above.x, y: at.above.y - h * z - 1 }, w, h);
-  else if (at?.below) spot = fit({ x: at.below.x, y: at.below.y + at.below.height + 1 }, w, h);
+  else if (at?.below) spot = fit({ x: at.below.x, y: at.below.y + at.below.height + 2 * z }, w, h);
   else if (at) spot = fit(at, w, h);
   const id = openOverlay({
     mod: "vaporwave",
@@ -668,11 +703,11 @@ export function closeMenus() {
 
 // ---- dialogs
 
-const SHEET = { about: [360, 300], rename: [380, 176], confirm: [400, 164], closetab: [400, 164], closespace: [400, 164] };
+const SHEET = { about: [380, 318], rename: [380, 190], confirm: [400, 176], closetab: [400, 176], closespace: [400, 176] };
 
 /** Opens a dialog (the sheet role): kind and its props. */
 export function openSheet(kind, p = {}) {
-  const [w, h] = SHEET[kind] ?? [400, 164];
+  const [w, h] = SHEET[kind] ?? [400, 176];
   return openOverlay({
     mod: "vaporwave",
     kind: "dialog",
@@ -698,8 +733,11 @@ export function askCloseTab(tabId) {
  * Does what a menu item or a button says: { run: [command, args], sheet:
  * [kind, props], toggle: node id, look: {...}, pref: [name, value], goto:
  * "blocked" | "done", keepBy: [thread, agent, place], newSpaceIn, fullscreen,
- * closeTab: id, open: path, usage }.
+ * closeTab: id, open: path, usage, table: "clear" | ["lay" | "pick", tab id] }.
  */
+/** table.js fills this in, so menus opened from anywhere can lay cards and pick them up. */
+export const TABLE_ACTS = (globalThis.__vaporwaveTableActs ??= {});
+
 export function perform(act) {
   if (!act) return;
   if (act.run) run(act.run[0], act.run[1] ?? {});
@@ -708,6 +746,8 @@ export function perform(act) {
   if (act.look) setLook(act.look);
   if (act.pref) setPref(act.pref[0], act.pref[1]);
   if (act.closeTab) askCloseTab(act.closeTab);
+  // Set by table.js (it imports this file): what a menu item does to the table.
+  if (act.table) TABLE_ACTS.run?.(act.table);
   if (act.fullscreen) window.toggle_fullscreen();
   if (act.goto) {
     const a = nextAfterFocus(withStatus(act.goto));
@@ -726,7 +766,7 @@ export function perform(act) {
       .catch(() => {});
 }
 
-/** A space's menu (the sidebar's and the taskbar's right-click): its tabs, then what to do with it. */
+/** A space's menu (its deck in the hand): its tabs, then what to do with it. */
 export function spaceItems(s) {
   return [
     ...s.tabs.map((t) => ({

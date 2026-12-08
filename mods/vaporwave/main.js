@@ -1,24 +1,25 @@
-// Vapor 95: a Herdr layout in roles. The layout and overlays give each copy
+// Vapor Plaza: a Herdr layout in roles. The layout and overlays give each copy
 // props { role }:
-//   taskbar  Start, a button per space, the tray (who needs you, usage, clock)
-//   sidebar  agents by urgency, then every machine's spaces and tabs
-//   tabs     the shown space's tabs, and the window's own buttons
-//   pane     a pane's caption bar (the layout's pane header)
-//   menu     a menu, the Start menu too (an overlay)
-//   sheet    dialogs: close, rename, About (an overlay)
-//   notice   Herdr's notifications, drawn as a small window (the layout's toast)
+//   hand    every tab as a card along the top edge, the menu chip, who needs
+//           you, plan usage and the clock
+//   pane    the top edge of a card on the table (the layout's pane header)
+//   slot    the top edge of a card laid beside others (table.js)
+//   drag    a card in the air, while you drag it out of the hand (an overlay)
+//   menu    a menu (an overlay)
+//   sheet   dialogs: close, rename, About (an overlay)
+//   notice  Herdr's notifications, drawn as a coupon (the layout's toast)
 
 import { View, div } from "gpui-kit";
 import { props } from "herdr";
-import Taskbar from "./taskbar.js";
-import Sidebar from "./sidebar.js";
-import Tabs from "./tabs.js";
+import Hand from "./hand.js";
 import PaneCaption from "./pane.js";
+import SlotCaption from "./slot.js";
+import Drag from "./drag.js";
 import Menu from "./menu.js";
 import Sheet from "./sheet.js";
 import Notice from "./notice.js";
 
-const ROLES = { taskbar: Taskbar, sidebar: Sidebar, tabs: Tabs, pane: PaneCaption, menu: Menu, sheet: Sheet, notice: Notice };
+const ROLES = { hand: Hand, pane: PaneCaption, slot: SlotCaption, drag: Drag, menu: Menu, sheet: Sheet, notice: Notice };
 
 export default class Vaporwave extends View {
   init(p, cx) {

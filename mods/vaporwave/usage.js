@@ -1,5 +1,5 @@
 // Subscription usage: how much of Claude's and Codex's plan limits is used, for
-// the tray's meters (taskbar.js) and their menu. Every 5 minutes (and when
+// the hand's Plaza Points card (hand.js) and its menu. Every 5 minutes (and when
 // you pick Check Now) a small shell script runs on the machine with the most
 // agents (then the others, then this Mac) and asks each service's own usage
 // endpoint, with the login its CLI already keeps there:

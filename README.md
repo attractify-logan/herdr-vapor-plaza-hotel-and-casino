@@ -1,78 +1,124 @@
-# Vapor 95 for Herdr
+# Vapor Plaza for Herdr
 
-A vaporwave layout for the [Herdr](https://herdr.dev) app. Windows 95 chrome
-in warm sand plastic, night-glass terminals over a dusk wallpaper, and one
-pink → violet → cyan gradient that always marks the thing that has your
-keyboard.
+A vaporwave layout for the [Herdr](https://herdr.dev) app, built like a card
+table in a dead mall. Every tab is a card hanging from the top edge of the
+window. The terminals are the cards you have played, lying on convention
+carpet. There is no sidebar, no tab strip and no bar along the bottom.
 
-It is built for running several coding agents at once: you can see who needs
-you from anywhere in the window, get there in one click, and nothing moves
-while they work.
+It is built for running several coding agents at once: a card that needs you
+hangs lower than the rest and glows pink, one click on it takes you there, and
+nothing else moves while they work.
 
 > **Beta.** Expect rough edges.
 
-![Vapor 95](preview.png)
+![Vapor Plaza](preview.png)
+
+## The one rule
+
+- **Cream card** is something you can click: cards, buttons, menus.
+- **Dark water** is something you read: terminals, text fields.
+- **Sign yellow** is where you are: the card on the table, the pane with the
+  keyboard, the menu row under the pointer.
+- **Pink, and hanging low,** is an agent that needs you.
 
 ## What you get
 
-- **Taskbar** (bottom). **Start**, one button per space (the shown one is
-  pressed in), and a tray on the right: a pink **N need you** button that takes
-  you to the next agent waiting on you, your Claude and Codex plan limits as
-  two small meters, and the clock. A space whose agent needs you glows pink
-  until you look at it.
-- **Sidebar** (left). Agents first, sorted by what they want from you:
-  **Needs you**, **Done**, **Working**. Then every machine's spaces and their
-  tabs. Click a row to go there; right-click for its menu; the + beside a
-  machine makes a new space on it. The field at the top opens Herdr's command
-  search.
-- **Tabs** (top). The shown tab stands taller with the gradient along its top.
-  Double-click to rename, right-click for more, + for a new tab. Tabs that
-  don't fit go into a » menu. The window's own minimize, maximize and close
-  are on the right, and the bare strip between drags the window.
-- **Panes are little windows.** Each has a caption with its program and
-  folder, how full the agent's context is, its status light, and four keys:
-  split right, split down, fill the tab, close. The focused pane's caption
-  wears the gradient; the others go dusty mauve.
-- **Start menu.** Everything else: new tabs (with any agent installed on that
-  machine), new spaces, Go to Agent, terminal profiles, view options, other
-  layouts, settings, help. Arrow keys work in it: ↑ ↓ move, → opens a submenu,
-  ← closes it, Return chooses, Escape leaves.
-- **Notices.** When an agent finishes or needs you while you're looking
-  elsewhere, a small window comes up above the tray. Click it to go there. It
-  never takes the keyboard and closes by itself.
-- **Dialogs that ask in plain words.** Closing a tab with an agent in it asks
-  first ("1 agent and every terminal in it will be ended"); a plain shell
-  beside other tabs just closes.
+![The hand](screenshots/hand.png)
 
-![Start menu](screenshots/start-menu.png)
+**The hand**, left to right:
+
+- **The chip** opens the one menu: new tabs and spaces, every agent,
+  wallpaper, terminal colours, view options, layouts, settings.
+- **A deck per space**, in Herdr's order. Each space has a suit (♠ ♥ ♦ ♣ ★ ☾),
+  printed on its cards so a card says where it lives without a word. Click a
+  deck to go to that space; click it again, or right-click, for its menu.
+- **A card per tab.** Its number and suit, its name, what its agent is doing
+  and for how long, and its program's brand. Click to show it, drag it down
+  to lay it beside what is showing, double-click to rename, right-click for
+  its menu (lay on the table, rename, move, put away, its helpers, close).
+- **The dashed slot** deals a new tab into the space you are in.
+- **The sale sticker** counts the agents that need you. Click it to go to the
+  one that has waited longest. With nobody waiting it turns mint and counts
+  the ones that have finished.
+- **Plaza Points** is what is left of your Claude and Codex plan limits. Click
+  for the detail in plain words.
+- **The clock,** then the window's own keys.
+
+When the hand is too full to fan every space out, the quiet spaces fold into
+their decks one at a time. A card that needs you, or has finished, is always
+dealt.
+
+**The table.** Each pane is a card with a cream edge. Its top edge carries the
+tab's number and suit, "program — folder (branch)", how full the agent's
+context is, its status light, and four keys: split right, split down, zoom,
+close. In a split, the card with the keyboard turns yellow. Alone in its tab,
+the zoom key maximizes the window instead (there is nothing to fill).
+
+### Several cards on the table
+
+![Three cards on the table](screenshots/table.png)
+
+Drag a card down out of the hand and drop it on the table: it lies beside the
+card that is showing, and both stay their own tabs. The place it will take
+lights up while you hold it. Up to six lie together (two or three in a row,
+then two rows), from any space or machine.
+
+![A card in the air](screenshots/table-drag.png)
+
+- Each laid card keeps its own top edge: its number and suit, its name, what
+  runs in it, its context and status, and two keys: **fill the table** with
+  it (and back), and **pick up** (back to the hand; it keeps running).
+- In the hand, a laid card stands on a **yellow foot**. Click any of them to
+  come back to the table; click any other card to see that one alone. The
+  table is still there when you come back, and after a restart.
+- Click a laid card to type in it: its top edge and frame turn yellow, and it
+  becomes the active tab, so keys like close and rename act on it.
+- Without dragging: right-click a card › **Lay on the Table**, or **Pick Up**.
+  The chip has **Pick Up All Cards**.
+- A tab that closes leaves the table by itself; with one card left, the table
+  is that card alone again.
 
 ### Status, in plain words
 
 | You see | It means |
 | --- | --- |
-| A pink bead with a breathing halo | **Needs you**: the agent is waiting on an answer |
-| A mint bead | **Done**: it finished since you last looked |
-| A small turning sun | **Working** |
-| Nothing | Idle |
+| A card hanging lowest, glowing pink, "Needs you · 2m" | The agent is waiting for you, and for how long |
+| A card hanging a little low, green tick, "Done · 1m ago" | It finished and you haven't looked yet |
+| A small turning sun, "Working · 4m" | It is busy; leave it alone |
+| A pale card | Nothing is running there |
 
-Colour is never the only signal: each has its own shape, a word in tooltips
-and menus, and its own group in the sidebar.
+The Dock icon counts the agents that need you (View › Count on the Dock Icon).
 
-### Terminal profiles
+### Brands
 
-Start › Terminal Profile:
+Each program has a made-up brand printed on its card:
 
-| Profile | Look |
+| Program | Brand |
 | --- | --- |
-| Warm Sand (default) | moonlit text on deep violet, a gold cursor |
-| Shroud | near-black violet, for late nights |
-| One Hundred Mornings | light: plum ink on pale pink paper |
-| Aero | deep teal glass |
-| MS-DOS Prompt | VGA colours on black, in the VGA text-mode font |
+| Claude Code | Crystal Claude |
+| Codex | KODEX Moments |
+| Pi | HOT π |
+| Antigravity | ANTI-GRAVY, zero-g sauce |
+| Hermes | HERMY'S winged delivery |
+| a shell | SEA SHELL |
+| anything else | No Name Brand, with the program's real name printed on it |
 
-Start › View chooses how much wallpaper shows through the terminals (Solid,
-Smoked Glass, Clear Glass), and turns the katakana captions, the usage meters
-and the pink glow on or off. Herdr's own zoom (⌘+ / ⌘−) scales everything.
+The real name is always in the card's tooltip and on the pane's top edge.
+
+### Wallpapers and terminal colours
+
+Four wallpapers (chip › Wallpaper): **Card Table** (the default: green baize
+printed with the four suits), **Convention Carpet**, **Pool Room**, **Open
+Sea**. Four terminal colour sets (chip › Terminal Colours): **MS-DOS Prompt**
+(the default; it brings the VGA text-mode font with it), **Night Pool**,
+**Hotel Lounge**, **Open Sea**. View has three glass levels for how much
+wallpaper shows through a terminal.
+
+| | |
+| --- | --- |
+| ![Open Sea](screenshots/open-sea.png) | ![Pool Room](screenshots/pool-room.png) |
+| ![The menu](screenshots/menu.png) | ![A card's menu](screenshots/card-menu.png) |
+| ![A notice](screenshots/notice.png) | ![Rename](screenshots/rename.png) |
 
 ## Install
 
@@ -84,8 +130,8 @@ herdr-app check ~/.config/herdr-app/mods/vaporwave
 herdr-app do layout.switch --name vaporwave
 ```
 
-Your own layout stays as it was: ⇧⌘L (or Start › Layout) switches back, and
-deleting the copied files removes Vapor 95.
+Your own layout stays as it was: ⇧⌘L (or chip › Layout) switches back, and
+deleting the copied files removes Vapor Plaza.
 
 Notices use Herdr's layout-chosen toast (the layout's `"toast"` key). A Herdr
 build without it shows its own toasts instead; everything else is the same.
@@ -97,7 +143,7 @@ shows. Merge it into `~/.config/herdr-app/keys.json`:
 
 | Key | Does |
 | --- | --- |
-| ⌃Esc | opens the Start menu |
+| ⌃Esc | opens the chip's menu |
 | ⌘J | goes to the next agent that needs you (or the next one done) |
 | F2 / ⇧F2 | rename the tab / the space, in this layout's dialog |
 | ⌘W | closes the tab, asking first if an agent runs in it |
@@ -106,28 +152,35 @@ Every other shortcut is your own; menus print whatever your `keys.json` binds.
 
 ## What it reaches
 
-The usage meters are the only part that leaves Herdr. Every 5 minutes (and on
-Check Now) a small shell script runs on the machine with the most agents and
-asks Claude's and Codex's own usage endpoints, using the login each CLI
-already keeps there. The tokens stay on that machine and are never printed or
-stored; only the percentages come back. Start › View › Usage in the Tray turns
-it off.
+Plaza Points is the only part that leaves Herdr. Every 5 minutes (and on Check
+Now) a small shell script runs on the machine with the most agents and asks
+Claude's and Codex's own usage endpoints, using the login each CLI already
+keeps there. The tokens stay on that machine and are never printed or stored;
+only the percentages come back. View › Plaza Points turns it off.
 
 Nothing else reads files outside the mod's folder or reaches the network.
 
 ## Claude Code theme
 
-`claude-code/vaporwave.json` is a matching Claude Code colour theme. See
-[claude-code/README.md](claude-code/README.md).
+`claude-code/vaporwave.json` is a Claude Code colour theme in the same
+palette: sign yellow for Claude, mint for success, pink for what needs you.
+See [claude-code/README.md](claude-code/README.md).
 
 ## Files
 
 ```
-layouts/vaporwave.json      the layout: sidebar, tabs, panes, taskbar
+layouts/vaporwave.json      the layout: the hand on top, the table under it
 layouts/vaporwave.svg       its picture in Herdr's layout chooser
-mods/vaporwave/             the mod: one file per part, kit.js for shared pieces
-  art/                      the scripts that drew the wallpaper and the icons
-themes/vaporwave*.json      the five terminal profiles
+mods/vaporwave/             the mod
+  hand.js                   the hand: chip, decks, cards, sticker, points, clock
+  pane.js                   a played card's top edge
+  table.js slot.js drag.js  cards laid side by side: the layout's table, a laid
+                            card's top edge, the card in the air while you drag
+  menu.js sheet.js notice.js   menus, dialogs, notices
+  kit.js                    colours, card stock, buttons, suits, brands
+  usage.js                  plan usage
+  art/                      the scripts that drew the wallpapers, brands and icons
+themes/vaporwave*.json      the four terminal colour sets
 claude-code/                the Claude Code theme
 keys.json                   optional keys
 RECIPE.md                   the brief to build it from scratch
@@ -139,8 +192,9 @@ STYLE.md                    the style guide
 - Pixelated MS Sans Serif by lou (FontStruct), CC BY-SA 3.0.
 - PxPlus IBM VGA 8x16 from VileR's Ultimate Oldschool PC Font Pack
   (int10h.org), CC BY-SA 4.0.
-- The wallpaper "Warm Sand, 2 A.M." and every icon are drawn by the scripts in
-  `mods/vaporwave/art/`.
+- The three wallpapers, the brand art and every icon are drawn by the scripts
+  in `mods/vaporwave/art/`. The brands are made up; any likeness to a real
+  product is a joke, not a claim.
 
 Licences for the fonts are beside them in `mods/vaporwave/fonts/`. The rest is
 MIT (see `LICENSE`).

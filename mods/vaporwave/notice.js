@@ -1,33 +1,34 @@
-// Herdr's notifications, drawn as a small Vapor 95 window. Herdr posts one
-// when an agent needs you, or finishes, while you aren't looking at it, and
-// the layout names this mod as its toast ("toast": "vaporwave"), so props are
-// the notification: { title, body, level, icon, action, timeout, overlay }.
+// Herdr's notifications, drawn as a coupon. Herdr posts one when an agent
+// needs you, or finishes, while you aren't looking at it, and the layout names
+// this mod as its toast ("toast": "vaporwave"), so props are the
+// notification: { title, body, level, icon, action, timeout, overlay }.
 //
-// Herdr puts its toast in the bottom right corner, in a frame of its own:
-// right where the taskbar's tray is. So the copy Herdr opens only passes the
-// notification on: it opens the same notice as a frameless window of ours,
-// just above the tray, and closes itself. Click a notice to do what it's
-// about (go to that agent); the x just closes it. Several stack upward.
+// Herdr puts its toast in the bottom right corner, in a frame of its own. So
+// the copy Herdr opens only passes the notification on: it opens the same
+// notice as a frameless window of ours, under the right end of the hand, and
+// closes itself. Click a notice to do what it's about (go to that agent); the
+// x just closes it. Several stack downward.
 
 import { div, image } from "gpui-kit";
 import { h_flex, v_flex } from "gpui-base";
 import { props, closeOverlay, openOverlay, run, agents, shared, setShared } from "herdr";
-import { C, UI, GLYPH, ICON, TASKBAR_H, bevel, capButton, caption, programIcon, viewport, scaled } from "./kit.js";
+import { C, UI, PX, GLYPH, ICON, HAND_H, bevel, capButton, caption, programIcon, viewport, scaled, pref } from "./kit.js";
 
 const SECONDS = 8;
-const W = 320;
-const H = 74;
+const W = 330;
+const H = 92;
 const GAP = 6;
-// The room left between a notice and the taskbar, and the window's right edge.
-const BAR = TASKBAR_H;
-const EDGE = 8;
+// A notice sits inside the top right corner of the table: clear of the hand and of the
+// top card's keys, over the part of a terminal that is most often empty.
+const EDGE = 24;
+const TOP = 48;
 const MOST = 4;
 
-/** Opens a notice over the tray. n: { title, body, icon, action, timeout (ms) }. */
+/** Opens a notice under the hand's right end. n: { title, body, icon, action, timeout (ms) }. */
 export function showNotice(n) {
   const now = Date.now();
   const timeout = n.timeout ?? SECONDS * 1000;
-  // One slot per notice on screen, so a second one comes up above the first.
+  // One slot per notice on screen, so a second one comes up below the first.
   const slots = [...(shared("vw.notices") ?? [])];
   let slot = slots.findIndex((until) => !until || until < now);
   if (slot < 0) slot = slots.length < MOST ? slots.length : 0;
@@ -42,7 +43,7 @@ export function showNotice(n) {
     width: W,
     height: H,
     // Sizes scale with the app's zoom; a spot in the window is in its own px.
-    ...(v ? { at: { x: Math.round(v.width - scaled(W + EDGE)), y: Math.round(v.height - scaled(BAR + EDGE + (slot + 1) * H + slot * GAP)) } } : {}),
+    ...(v ? { at: { x: Math.round(v.width - scaled(W + EDGE)), y: Math.round(scaled(HAND_H + TOP + slot * (H + GAP))) } } : {}),
     props: { role: "notice", ours: true, title: n.title, body: n.body, icon: n.icon, action: n.action, timeout, slot },
   });
 }
@@ -86,19 +87,20 @@ export default class Notice {
       .px(10)
       .gap(10)
       .items_center()
-      .child(agent ? programIcon(agent.program, 24) : p.icon ? image(p.icon).flex_none().w(24).h(24) : image(ICON.logo).flex_none().w(24).h(24))
+      .child(agent ? programIcon(agent.program, 26) : p.icon ? image(p.icon).flex_none().w(26).h(26) : image(ICON.chip).flex_none().w(28).h(28))
       .child(
         v_flex()
           .flex_1()
           .min_w(0)
-          .gap(2)
-          .when(Boolean(p.body), (el) => el.child(div().truncate().text_color(C.ink).child(p.body ?? "")))
-          .when(go, (el) => el.child(div().text_size(11).text_color(C.teal95).underline().child("Click to go there"))),
+          .gap(1)
+          .child(div().truncate().font_weight(700).text_size(13).text_color(C.ink).child(p.title ?? "Herdr"))
+          .when(Boolean(p.body), (el) => el.child(div().truncate().text_color(C.inkDim).child(p.body ?? "")))
+          .when(go, (el) => el.child(div().text_size(11).text_color(C.cobalt).underline().child("Click to go there"))),
       );
     const inside = v_flex()
       .flex_1()
       .min_h(0)
-      .child(caption({ id: "nt-cap", title: p.title ?? "Herdr", right: [capButton("nt-x", GLYPH.x, () => this.dismiss(), "Dismiss")] }))
+      .child(caption({ id: "nt-cap", h: 22, title: pref("kana") ? "ATTENTION SHOPPERS  お知らせ" : "ATTENTION SHOPPERS", right: [capButton("nt-x", GLYPH.x, () => this.dismiss(), "Dismiss")] }))
       .child(body);
     return div()
       .id("vw-notice")
@@ -108,7 +110,7 @@ export default class Notice {
       .font_family(UI)
       .text_size(12)
       .cursor_pointer()
-      .child(bevel("window", inside, { pad: 1, bg: C.sand }).flex_1().min_h(0))
+      .child(bevel("window", inside).flex_1().min_h(0))
       // A press here must not drag the notice; the click goes where it says.
       .on_mouse_down("left", (_e, cx) => cx.stop_propagation())
       .on_click(click);

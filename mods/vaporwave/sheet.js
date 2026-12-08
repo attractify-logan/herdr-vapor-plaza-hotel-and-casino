@@ -1,16 +1,16 @@
-// Dialogs, as small Windows 95 windows: a gradient caption, the question in
-// plain words, the answer that does it as the outlined button. Return presses
+// Dialogs, as signs: a yellow band with the title, the question in plain
+// words, the answer that does it as the yellow button. Return presses
 // that button, Escape cancels. props { kind, ... }:
 //   confirm     { title, detail, yes, command: { name, args } }
 //   closetab    { tab }    asks, then tab.close { confirmed }
 //   closespace  { space }  asks, then space.close { confirmed }
 //   rename      { what: "tab" | "space", id }: a name field; empty gives Herdr's name back
-//   about       About Vapor 95
+//   about       About Vapor Plaza
 
 import { div, image } from "gpui-kit";
 import { h_flex, v_flex, InputState, Input } from "gpui-base";
 import { props, closeOverlay, run, spaces, agents, updates } from "herdr";
-import { A, C, PX, UI, ICON, GLYPH, bevel, button, capButton, caption, etch, tabLabel, perform } from "./kit.js";
+import { A, C, UI, ICON, GLYPH, bevel, button, capButton, caption, etch, signText, tabLabel, perform, pref } from "./kit.js";
 
 const plural = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
 
@@ -106,7 +106,7 @@ export default class Sheet {
       .font_family(UI)
       .text_size(12)
       .text_color(C.ink)
-      .child(bevel("window", inside, { pad: 1, bg: C.sand }).flex_1().min_h(0));
+      .child(bevel("window", inside).flex_1().min_h(0));
   }
 
   buttons(list) {
@@ -136,7 +136,7 @@ export default class Sheet {
           { bg: C.field, pad: [0, 5] },
         )
           .flex_none()
-          .h(23),
+          .h(24),
       )
       .child(div().text_size(11).text_color(C.inkDim).child(p.what === "space" ? "Leave it empty to name the space after its folder again." : "Leave it empty to name the tab after its program again."))
       .child(div().flex_1())
@@ -156,7 +156,7 @@ export default class Sheet {
         h_flex()
           .gap(14)
           .items_start()
-          .child(bevel("field", image(`${A}/img/dusk-thumb.jpg`).w(144).h(90), {}).flex_none())
+          .child(bevel("field", image(`${A}/img/felt-thumb.jpg`).w(144).h(90), {}).flex_none())
           .child(
             v_flex()
               .flex_1()
@@ -166,18 +166,17 @@ export default class Sheet {
                 h_flex()
                   .gap(8)
                   .items_center()
-                  .child(image(ICON.logo).flex_none().w(20).h(20))
-                  .child(div().font_family(PX).text_size(22).line_height("24px").font_weight(700).child("Vapor 95")),
+                  .child(signText("Vapor Plaza", 22)),
               )
-              .child(line("A layout for Herdr."))
+              .child(line(pref("kana") ? "Open 25 hours. 年中無休" : "Open 25 hours."))
+              .child(line("A layout for Herdr.", true))
               .child(div().h(4))
               .child(line(`Herdr ${u?.app?.version ?? "?"}`, true))
               .child(line(`herdr-core ${u?.core?.version ?? "not found"}`, true)),
           ),
       )
       .child(etch())
-      .child(line("Raised is warm sand. Sunken is night glass. The gradient marks what has your keyboard."))
-      .child(line("Wallpaper: “Warm Sand, 2 A.M.”", true))
+      .child(line("Cream card is something you can click. Dark water is something you read. Yellow is where you are. A card that hangs low and pink needs you."))
       .child(div().flex_1())
       .child(
         this.buttons([
@@ -193,7 +192,7 @@ export default class Sheet {
           button("ab-ok", "OK", ok, { minW: 75, primary: true }),
         ]),
       );
-    return this.frame("About Vapor 95", body, ok);
+    return this.frame("About Vapor Plaza", body, ok);
   }
 
   render(_cx) {
@@ -213,7 +212,7 @@ export default class Sheet {
         h_flex()
           .gap(12)
           .items_start()
-          .child(image(ICON.logo).flex_none().w(32).h(32))
+          .child(image(ICON.chip).flex_none().w(34).h(34))
           .child(
             v_flex()
               .flex_1()

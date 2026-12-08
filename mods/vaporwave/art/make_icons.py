@@ -1,7 +1,8 @@
-"""Vapor 95's icons and Start-menu banner, drawn from pixel grids.
+"""Vapor Plaza's small icons, drawn from pixel grids.
 
 Run:  python mods/vaporwave/art/make_icons.py
-Writes mods/vaporwave/icons/*.svg and mods/vaporwave/img/banner.png (+ @2x).
+Writes mods/vaporwave/icons/*.svg. The suits and the starburst (suit-*.svg,
+burst.svg) are plain paths kept beside them; brands.py draws the pictures.
 
 Glyphs (one colour, tinted by the mod with svg()) use "#": every other
 character is empty. Pictures (drawn with image()) use a palette: one
@@ -289,67 +290,6 @@ PC_ART = """
 ................
 """
 
-# The Start logo: the banded sun in a window frame.
-LOGO = {
-    "o": "#3b2648", "1": "#fff4b4", "2": "#ffd670", "3": "#ffa463", "4": "#ff6a8a", "5": "#e0409f", "n": "#21143c", "c": "#37e3e8", "v": "#8b4fe8",
-}
-LOGO_ART = """
-....................
-.....oooooooooo.....
-...oo1111111111oo...
-..o11111111111111o..
-.o1111111111111111o.
-.o2222222222222222o.
-o222222222222222222o
-o222222222222222222o
-o333333333333333333o
-o333333333333333333o
-onnnnnnnnnnnnnnnnnno
-o444444444444444444o
-o444444444444444444o
-onnnnnnnnnnnnnnnnnno
-.o5555555555555555o.
-.onnnnnnnnnnnnnnnno.
-..o55555555555555o..
-...oo5555555555oo...
-.....oooooooooo.....
-....................
-"""
-
-
-def banner():
-    """The Start menu's side banner: the dusk gradient, VAPOR 95 running up it."""
-    from PIL import Image, ImageDraw, ImageFont
-
-    def lerp(a, b, t):
-        return tuple(round(a[i] + (b[i] - a[i]) * t) for i in range(3))
-
-    cyan, violet, pink, night = (34, 207, 214), (139, 79, 232), (255, 79, 160), (33, 20, 60)
-    for scale, name in ((1, "banner.png"), (2, "banner@2x.png")):
-        w, h = 24 * scale, 260 * scale
-        im = Image.new("RGB", (w, h))
-        px = im.load()
-        for y in range(h):
-            t = y / (h - 1)
-            c = lerp(night, violet, t / 0.45) if t < 0.45 else lerp(violet, pink, (t - 0.45) / 0.55)
-            for x in range(w):
-                px[x, y] = c
-        # the text, drawn flat then turned to read bottom-to-top
-        bold = ImageFont.truetype(str(FONTS / "PixelatedMSSansSerif-Bold.ttf"), 16 * scale)
-        reg = ImageFont.truetype(str(FONTS / "PixelatedMSSansSerif-Regular.ttf"), 16 * scale)
-        strip = Image.new("RGBA", (h, w), (0, 0, 0, 0))
-        d = ImageDraw.Draw(strip)
-        d.fontmode = "1"
-        x = 8 * scale
-        y = (w - 16 * scale) // 2 - scale
-        d.text((x + scale, y + scale), "Vapor", font=bold, fill=(36, 21, 47, 150))
-        d.text((x, y), "Vapor", font=bold, fill=(255, 255, 255, 255))
-        x += d.textlength("Vapor", font=bold) + 4 * scale
-        d.text((x, y), "95", font=reg, fill=(255, 215, 106, 255))
-        im.paste(strip.rotate(90, expand=True), (0, 0), strip.rotate(90, expand=True))
-        im.save(IMG / name)
-
-
 def main():
     ICONS.mkdir(exist_ok=True)
     IMG.mkdir(exist_ok=True)
@@ -360,9 +300,7 @@ def main():
     picture("folder-net", NET_ART, NET)
     picture("dos", DOS_ART, DOS)
     picture("pc", PC_ART, PC)
-    picture("logo", LOGO_ART, LOGO)
-    banner()
-    print(f"wrote {len(list(ICONS.glob('*.svg')))} icons to {ICONS} and the banner to {IMG}")
+    print(f"wrote {len(list(ICONS.glob('*.svg')))} icons to {ICONS}")
 
 
 if __name__ == "__main__":

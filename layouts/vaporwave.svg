@@ -1,39 +1,36 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 200">
 <defs>
-<linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0c0a26"/><stop offset=".55" stop-color="#4a1f7a"/><stop offset=".8" stop-color="#ff4fa0"/><stop offset="1" stop-color="#2a1245"/></linearGradient>
-<linearGradient id="cap" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#ff4fa0"/><stop offset=".5" stop-color="#8b4fe8"/><stop offset="1" stop-color="#22cfd6"/></linearGradient>
-<linearGradient id="off" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#7d6c86"/><stop offset="1" stop-color="#a898ac"/></linearGradient>
-<linearGradient id="sel" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#7a45e0"/><stop offset="1" stop-color="#1fc4cc"/></linearGradient>
-<linearGradient id="sun" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffe27a"/><stop offset="1" stop-color="#ff5fa8"/></linearGradient>
+<pattern id="rings" width="26" height="26" patternUnits="userSpaceOnUse"><rect width="26" height="26" fill="#6b3a2c"/><circle cx="13" cy="13" r="10" fill="none" stroke="#8a5644" stroke-width="1.2"/><circle cx="13" cy="13" r="6" fill="none" stroke="#8a5644" stroke-width="1.2"/><circle cx="13" cy="13" r="2" fill="#8a5644"/></pattern>
+<clipPath id="win"><rect width="320" height="200" rx="6"/></clipPath>
 </defs>
-<rect width="320" height="200" fill="url(#sky)"/>
-<circle cx="236" cy="150" r="34" fill="url(#sun)" opacity=".9"/>
-<rect y="150" width="320" height="50" fill="#1b0f33" opacity=".7"/>
-<!-- sidebar: a sand frame around a night-glass well -->
-<rect x="6" y="6" width="74" height="166" fill="#e2d3bf"/>
-<rect x="9" y="20" width="68" height="149" fill="#160e28" opacity=".88"/>
-<rect x="10" y="9" width="66" height="8" fill="#1d1233"/>
-<rect x="13" y="25" width="26" height="3" fill="#ff7ab8"/><circle cx="70" cy="34" r="3" fill="#ff3f7f"/><rect x="13" y="33" width="40" height="3" fill="#f3e7da"/>
-<rect x="13" y="45" width="22" height="3" fill="#ff7ab8"/><circle cx="70" cy="54" r="3" fill="#3ee6a8"/><rect x="13" y="53" width="34" height="3" fill="#f3e7da"/>
-<rect x="13" y="65" width="30" height="3" fill="#ff7ab8"/><rect x="9" y="72" width="68" height="9" fill="url(#sel)"/><rect x="19" y="75" width="30" height="3" fill="#ffffff"/>
-<rect x="19" y="86" width="26" height="3" fill="#f3e7da"/><rect x="19" y="95" width="34" height="3" fill="#f3e7da"/><rect x="13" y="107" width="24" height="3" fill="#ff7ab8"/><rect x="19" y="116" width="36" height="3" fill="#f3e7da"/>
-<!-- tabs -->
-<rect x="86" y="6" width="50" height="12" fill="#e2d3bf"/><rect x="86" y="6" width="50" height="2" fill="url(#cap)"/><rect x="90" y="11" width="24" height="3" fill="#24152f"/>
-<rect x="138" y="8" width="44" height="10" fill="#cfbda8"/><rect x="142" y="12" width="20" height="3" fill="#5a4860"/>
-<rect x="286" y="7" width="8" height="8" fill="#e2d3bf"/><rect x="296" y="7" width="8" height="8" fill="#e2d3bf"/><rect x="306" y="7" width="8" height="8" fill="#e2d3bf"/>
-<!-- panes: each one a little window -->
-<rect x="86" y="18" width="128" height="154" fill="#e2d3bf"/><rect x="88" y="20" width="124" height="9" fill="url(#cap)"/><rect x="92" y="23" width="40" height="3" fill="#ffffff"/>
-<rect x="88" y="30" width="124" height="140" fill="#160e28" opacity=".86"/>
-<rect x="93" y="36" width="36" height="3" fill="#ffb347"/><rect x="93" y="44" width="80" height="3" fill="#f3e7da" opacity=".6"/><rect x="93" y="52" width="64" height="3" fill="#f3e7da"/><rect x="93" y="60" width="92" height="3" fill="#f3e7da"/><rect x="93" y="68" width="48" height="3" fill="#46f0b4"/>
-<rect x="218" y="18" width="96" height="74" fill="#e2d3bf"/><rect x="220" y="20" width="92" height="9" fill="url(#off)"/><rect x="224" y="23" width="34" height="3" fill="#ffffff"/>
-<rect x="220" y="30" width="92" height="60" fill="#160e28" opacity=".86"/><rect x="225" y="36" width="56" height="3" fill="#f3e7da"/><rect x="225" y="44" width="40" height="3" fill="#37e3e8"/>
-<rect x="218" y="96" width="96" height="76" fill="#e2d3bf"/><rect x="220" y="98" width="92" height="9" fill="url(#off)"/><rect x="224" y="101" width="30" height="3" fill="#ffffff"/>
-<rect x="220" y="108" width="92" height="62" fill="#160e28" opacity=".86"/><rect x="225" y="114" width="48" height="3" fill="#f3e7da"/><rect x="225" y="122" width="62" height="3" fill="#ff7ab8"/>
-<!-- taskbar -->
-<rect y="178" width="320" height="22" fill="#e2d3bf"/><rect y="178" width="320" height="1" fill="#fff8ee"/>
-<rect x="4" y="182" width="30" height="14" fill="#f1e6d6" stroke="#9d8791" stroke-width="1"/><circle cx="11" cy="189" r="4" fill="url(#sun)"/><rect x="17" y="187" width="13" height="3" fill="#24152f"/>
-<rect x="40" y="182" width="52" height="14" fill="#cfbda8" stroke="#9d8791" stroke-width="1"/><rect x="46" y="187" width="28" height="3" fill="#24152f"/>
-<rect x="96" y="182" width="52" height="14" fill="#f1e6d6" stroke="#9d8791" stroke-width="1"/><rect x="102" y="187" width="24" height="3" fill="#24152f"/>
-<rect x="152" y="182" width="52" height="14" fill="#ffc2da" stroke="#9d8791" stroke-width="1"/><circle cx="159" cy="189" r="3" fill="#ff3f7f"/><rect x="166" y="187" width="26" height="3" fill="#24152f"/>
-<rect x="246" y="182" width="70" height="14" fill="#d6c6b1" stroke="#9d8791" stroke-width="1"/><rect x="250" y="185" width="30" height="8" fill="#ff3f7f"/><rect x="296" y="187" width="16" height="3" fill="#24152f"/>
+<g clip-path="url(#win)">
+<rect width="320" height="200" fill="url(#rings)"/>
+<circle cx="52" cy="46" r="40" fill="#2c6f6f" stroke="#7fb8ae" stroke-width="1.5"/>
+<circle cx="262" cy="30" r="30" fill="#2c6f6f" stroke="#7fb8ae" stroke-width="1.5"/>
+<circle cx="196" cy="56" r="22" fill="#b3923f" stroke="#d8bd6f" stroke-width="1.5"/>
+<circle cx="300" cy="170" r="34" fill="#b3923f" stroke="#d8bd6f" stroke-width="1.5"/>
+<circle cx="18" cy="176" r="30" fill="#2c6f6f" stroke="#7fb8ae" stroke-width="1.5"/>
+<!-- the table: one card played, a second beside it -->
+<rect x="8" y="38" width="196" height="154" rx="5" fill="#f6eed9"/>
+<rect x="11" y="47" width="190" height="142" rx="2" fill="#061a26"/>
+<rect x="210" y="38" width="102" height="154" rx="5" fill="#ffd21f"/>
+<rect x="213" y="47" width="96" height="142" rx="2" fill="#061a26"/>
+<g fill="#e6f3ee" opacity=".85"><rect x="18" y="56" width="70" height="3"/><rect x="18" y="64" width="110" height="3" opacity=".55"/><rect x="18" y="72" width="84" height="3" opacity=".55"/><rect x="220" y="56" width="52" height="3"/><rect x="220" y="64" width="70" height="3" opacity=".55"/></g>
+<rect x="18" y="82" width="4" height="6" fill="#ffd21f"/>
+<!-- the hand: a chip, a deck, cards hanging from the top edge -->
+<circle cx="18" cy="13" r="9" fill="#1f44d6" stroke="#1b1638"/><circle cx="18" cy="13" r="6" fill="#ffd21f" stroke="#1b1638" stroke-width=".6"/>
+<g stroke="#1b1638" stroke-width=".8">
+<path d="M34 -2h20v16a3 3 0 0 1-3 3h-14a3 3 0 0 1-3-3z" fill="#1f44d6"/>
+<path d="M58 -2h36v19a3 3 0 0 1-3 3h-30a3 3 0 0 1-3-3z" fill="#ffd21f"/>
+<path d="M98 -2h36v19a3 3 0 0 1-3 3h-30a3 3 0 0 1-3-3z" fill="#f6eed9"/>
+<path d="M138 -2h36v30a3 3 0 0 1-3 3h-30a3 3 0 0 1-3-3z" fill="#f6eed9" stroke="#ff3d7f" stroke-width="2"/>
+<path d="M178 -2h20v16a3 3 0 0 1-3 3h-14a3 3 0 0 1-3-3z" fill="#1f44d6"/>
+<path d="M202 -2h36v19a3 3 0 0 1-3 3h-30a3 3 0 0 1-3-3z" fill="#f6eed9"/>
+</g>
+<rect x="60" y="0" width="32" height="7" fill="#78c8ff"/><rect x="100" y="0" width="32" height="7" fill="#c9f6f1"/><rect x="140" y="0" width="32" height="16" fill="#e2382c"/><rect x="140" y="10" width="32" height="6" fill="#1b1638"/><rect x="204" y="0" width="32" height="7" fill="#ffc800"/>
+<g fill="#1b1638"><rect x="61" y="10" width="20" height="2.5"/><rect x="101" y="10" width="22" height="2.5"/><rect x="141" y="19" width="18" height="2.5"/><rect x="205" y="10" width="16" height="2.5"/></g>
+<rect x="141" y="24" width="24" height="2.5" fill="#ff3d7f"/>
+<path d="M266.0 0.0 L268.8 4.4 L273.5 2.0 L273.8 7.2 L279.0 7.5 L276.6 12.2 L281.0 15.0 L276.6 17.8 L279.0 22.5 L273.8 22.8 L273.5 28.0 L268.8 25.6 L266.0 30.0 L263.2 25.6 L258.5 28.0 L258.2 22.8 L253.0 22.5 L255.4 17.8 L251.0 15.0 L255.4 12.2 L253.0 7.5 L258.2 7.2 L258.5 2.0 L263.2 4.4z" fill="#e2382c" stroke="#1b1638" stroke-width=".8"/>
+<rect x="290" y="-2" width="24" height="18" rx="3" fill="#f6eed9" stroke="#1b1638" stroke-width=".8"/><rect x="293" y="2" width="18" height="10" rx="1" fill="#0d2a22"/><rect x="296" y="5" width="12" height="4" fill="#7dffb5"/>
+</g>
 </svg>

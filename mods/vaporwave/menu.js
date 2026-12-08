@@ -1,12 +1,12 @@
-// A menu: a sand panel with the cool gradient on the row under the pointer,
-// checkmarks on the left, shortcuts on the right. Rows with a ▸ open a
-// submenu beside them. The Start menu (start: true) has taller rows and the
-// banner down its left side. props { items, start, owner, parents }.
+// A menu: a piece of cream card with a strip of sign yellow on the row under
+// the pointer, ticks on the left, shortcuts on the right. Rows with a ▸ open
+// a submenu beside them. The chip's menu (start: true) has the banner down
+// its left side. props { items, start, owner, parents }.
 
 import { div, svg, image } from "gpui-kit";
 import { h_flex, v_flex } from "gpui-base";
 import { props, closeOverlay, shared, setShared } from "herdr";
-import { C, PX, UI, MENU, GLYPH, ICON, zoom, bevel, etch, selected, statusMark, programIcon, perform, openMenu, menuSize } from "./kit.js";
+import { C, PX, UI, MENU, GLYPH, ICON, zoom, slab, etch, selected, statusMark, programIcon, perform, openMenu, menuSize } from "./kit.js";
 
 function openMenus() {
   return shared("vw.menus") ?? [];
@@ -99,7 +99,7 @@ export default class Menu {
     const row = start ? MENU.startRow : MENU.row;
     let y = MENU.frame;
     for (let n = 0; n < i; n++) y += items[n].sep ? MENU.sep : row;
-    const x = MENU.frame + (start ? MENU.banner : 0);
+    const x = MENU.frame + (start ? MENU.banner + 4 : 0);
     const { w } = menuSize(items, start);
     return { x: p.origin.x + x * z, y: p.origin.y + y * z, width: (w - MENU.frame - x) * z, height: row * z };
   }
@@ -171,7 +171,7 @@ export default class Menu {
   }
 
   row(it, i, start) {
-    if (it.sep) return div().flex_none().h(MENU.sep).px(2).flex().items_center().child(etch());
+    if (it.sep) return div().flex_none().h(MENU.sep).px(4).flex().items_center().child(etch());
     const h = start ? MENU.startRow : MENU.row;
     if (it.header)
       return h_flex()
@@ -180,10 +180,10 @@ export default class Menu {
         .pl(26)
         .items_center()
         .font_weight(700)
-        .text_color(C.inkDim)
+        .text_color(C.cobalt)
         .child(it.label ?? "");
     const on = i === this.at && !it.disabled;
-    const fg = it.disabled ? C.inkOff : on ? "#ffffff" : C.ink;
+    const fg = it.disabled ? C.inkOff : C.ink;
     // The lead column: a check, else the item's picture, else its status light.
     const lead = div()
       .relative()
@@ -238,10 +238,10 @@ export default class Menu {
           .gap(8)
           .items_center()
           .child(div().flex_none().whitespace_nowrap().child(it.label ?? ""))
-          .when(Boolean(it.detail), (el) => el.child(div().min_w(0).truncate().font_family(UI).text_size(11).text_color(it.disabled ? C.inkOff : on ? "#ffffffd8" : C.inkDim).child(it.detail))),
+          .when(Boolean(it.detail), (el) => el.child(div().min_w(0).truncate().font_family(UI).text_size(11).text_color(it.disabled ? C.inkOff : on ? C.ink : C.inkDim).child(it.detail))),
       )
-      .when(Boolean(it.status) && it.status !== "idle", (el) => el.child(div().relative().flex_none().pl(8).child(statusMark(it.status, { on: "sand" }))))
-      .when(Boolean(it.shortcut), (el) => el.child(div().relative().flex_none().pl(16).whitespace_nowrap().text_color(it.disabled ? C.inkOff : on ? "#ffffff" : C.inkDim).child(it.shortcut)))
+      .when(Boolean(it.status) && it.status !== "idle", (el) => el.child(div().relative().flex_none().pl(8).child(statusMark(it.status, { still: true }))))
+      .when(Boolean(it.shortcut), (el) => el.child(div().relative().flex_none().pl(16).whitespace_nowrap().text_color(it.disabled ? C.inkOff : on ? C.ink : C.inkDim).child(it.shortcut)))
       .child(
         div()
           .relative()
@@ -272,10 +272,14 @@ export default class Menu {
               .flex_none()
               .w(MENU.banner)
               .h_full()
+              .mr(4)
               .overflow_hidden()
-              .bg("#21143c")
-              // The banner is drawn for 260 px; taller menus show night above it.
-              .child(image(ICON.banner).absolute().bottom(0).left(0).w(MENU.banner).h(260)),
+              .rounded(4)
+              .border(1)
+              .border_color(C.ink)
+              .bg("#1aa7b8")
+              // The banner is drawn for 260 px; taller menus show pool blue above it.
+              .child(image(ICON.banner).absolute().bottom(0).left(-1).w(MENU.banner).h(260)),
           )
           .child(list)
       : list;
@@ -296,7 +300,7 @@ export default class Menu {
       .text_size(11)
       .line_height("13px")
       .text_color(C.ink)
-      .child(bevel("window", body, { pad: 1, bg: C.sand }).flex_1().min_h(0));
+      .child(slab(body, { r: 8, sh: MENU.shadow, pad: MENU.frame - 1 }).flex_1().min_h(0));
   }
 
   async close() {
