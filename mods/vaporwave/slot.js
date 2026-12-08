@@ -1,4 +1,4 @@
-// The top edge of a card laid on the table beside others (table.js). It says
+// The top edge of a card laid on the table with others (table.js). It says
 // which card this is, the way its card in the hand does: its tab's number and
 // suit, its name, what runs in it, how full the agent's context is, and its
 // status light. Two keys: fill the table with it (or back), and pick it up.

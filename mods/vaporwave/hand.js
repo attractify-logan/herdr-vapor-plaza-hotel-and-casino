@@ -12,7 +12,8 @@
 //             - is yellow when it is the one showing
 //             - has a yellow foot when it is laid on the table beside others
 //             click to show it; right-click for its menu; drag it down onto
-//             the table to lay it beside what is showing (table.js); the key
+//             the table to lay it beside, above or below what is showing
+//             (table.js, by where you let go); the key
 //             that shows under the pointer (or a middle click) closes it
 //   +         deals a new tab into the shown space
 //   right     a sale sticker counting who needs you (click: go to the next
@@ -718,7 +719,7 @@ export default class Hand {
         // Only the card on top speaks: the ones under it are under the pointer too.
         .when(hot, (el) =>
           el.tooltip(
-            `${label} — ${f.program?.name ?? "shell"} in ${where}${st ? ` · ${STATUS_WORD[st]}` : ""}${f.stuck ? " (a helper is stuck)" : ""}${level !== undefined ? ` · context ${Math.round(level)}% full` : ""}${laid ? " · on the table" : " · drag it down to lay it beside what's showing"}`,
+            `${label} — ${f.program?.name ?? "shell"} in ${where}${st ? ` · ${STATUS_WORD[st]}` : ""}${f.stuck ? " (a helper is stuck)" : ""}${level !== undefined ? ` · context ${Math.round(level)}% full` : ""}${laid ? " · on the table" : " · drag it down to lay it beside, above or below what's showing"}`,
           ),
         )
         .on_mouse_down("middle", (_e, cx) => {

@@ -4,13 +4,15 @@
 // move, with props { tab, card: { label, index, suit, brand, w }, from (the
 // card's corner), grab (where on the card the pointer is), pt (the pointer) },
 // all in window px. It follows the pointer, shows where the card would lie on
-// the table, and on release lays it there (table.js) or flies it back.
+// the table, and on release lays it there (table.js) or flies it back. Where
+// it lies goes by the card under the pointer: over its left or right part,
+// beside it; over its top or bottom part, above or below it.
 
 import { div, image } from "gpui-kit";
 import { h_flex, v_flex } from "gpui-base";
 import { props, closeOverlay } from "herdr";
 import { C, PX, HAND_H, unzoom, zoom, viewport, suitIcon, signText } from "./kit.js";
-import { table, activeTab, layTab, cellAt, cellRect, TABLE_MAX, TABLE_GAP, TABLE_PAD } from "./table.js";
+import { table, activeTab, layTab, layBase, dropPlace, TABLE_MAX, TABLE_GAP, TABLE_PAD } from "./table.js";
 
 const ART = { w: 124, h: 48 };
 const CARD_H = 74;
@@ -22,7 +24,7 @@ export default class Drag {
     this.end = null; // { x, y } window px: where the card is flying to, once let go
   }
 
-  /** Where the card would lie if let go now: { at, rect } | { full } | { alone } | null (back to the hand). */
+  /** Where the card would lie if let go now: { cols, rect } | { full, tight } | { alone } | null (back to the hand). */
   zone() {
     const v = viewport();
     if (!v) return null;
@@ -32,21 +34,21 @@ export default class Drag {
     const T = table();
     const cur = activeTab();
     const me = this.p.tab;
-    // Beside the cards on the table when they are showing, else beside the one card that is.
-    const base = (T.tabs.includes(cur) ? T.tabs : cur && cur !== me ? [cur] : []).filter((x) => x !== me);
+    // Among the cards on the table when they are showing, else beside the one card that is.
+    const base = T.tabs.includes(cur) || (cur && cur !== me) ? layBase(me, true) : [];
     // The one card that is showing: there is nothing to lay it beside.
     if (!base.length) return { alone: true };
-    if (base.length >= TABLE_MAX) return { full: true };
-    const n = base.length + 1;
-    const at = cellAt(this.pt, n, area);
-    return { at, rect: cellRect(at, n, area, TABLE_GAP * z) };
+    if (base.flat().length >= TABLE_MAX) return { full: true };
+    const place = dropPlace(this.pt, base, me, area, TABLE_GAP * z);
+    // Three columns already, and three cards in this one.
+    return place ?? { full: true, tight: true };
   }
 
   finish(cx) {
     if (this.end) return;
     const zn = this.zone();
     const id = this.p.overlay ?? props()?.overlay;
-    if (zn?.rect && layTab(this.p.tab, { at: zn.at, beside: true })) {
+    if (zn?.rect && layTab(this.p.tab, { cols: zn.cols })) {
       this.end = { x: zn.rect.x + 10 * zoom(), y: zn.rect.y + 6 * zoom(), gone: true };
     } else this.end = { x: this.p.from?.x ?? this.pt.x, y: this.p.from?.y ?? 0 };
     cx.notify();
@@ -62,7 +64,7 @@ export default class Drag {
     const grab = this.p.grab ?? { dx: w / 2, dy: 20 };
     const at = this.end ?? { x: this.pt.x - grab.dx, y: this.pt.y - grab.dy };
     const r = zn?.rect;
-    const note = zn?.full ? "The table is full (six cards)" : zn?.alone ? "Already showing. Drag another card down to lay it beside this one." : null;
+    const note = zn?.tight ? "No room just here: try beside another card" : zn?.full ? "The table is full (six cards)" : zn?.alone ? "Already showing. Drag another card down to lay it beside this one." : null;
 
     const card = div()
       .id("vw-drag-card")

@@ -61,7 +61,7 @@ nothing else moves while they work.
   deck to go to that space; click it again, or right-click, for its menu.
 - **A card per tab.** Its number and suit, its name, what its agent is doing
   and for how long, and its program's brand. Click to show it, drag it down
-  to lay it beside what is showing, double-click to rename, right-click for
+  to lay it beside, above or below what is showing, double-click to rename, right-click for
   its menu (lay on the table, rename, move, put away, its helpers, close).
   Point at a card and a **× key** shows on its corner: that closes the tab
   (it asks first if an agent is running there). A middle click does the same.
@@ -91,12 +91,20 @@ the zoom key maximizes the window instead (there is nothing to fill).
 
 ![Three cards on the table](screenshots/table.png)
 
-Drag a card down out of the hand and drop it on the table: it lies beside the
-card that is showing, and both stay their own tabs. The place it will take
-lights up while you hold it. Up to six lie together (two or three in a row,
-then two rows), from any space or machine.
+Drag a card down out of the hand and drop it on the table: it lies with the
+card that is showing, and both stay their own tabs. Where you let go decides
+how they lie:
 
-![A card in the air](screenshots/table-drag.png)
+- over the **left or right** part of a card, it lies **beside** it;
+- over the **top or bottom** part, it lies **above or below** it.
+
+The place it will take lights up while you hold it. Up to six lie together,
+three across and three deep, from any space or machine. To move a laid card,
+drag its card out of the hand again and drop it somewhere else.
+
+| | |
+| --- | --- |
+| ![A card held over the lower half of the table](screenshots/table-drag.png) | ![Two cards one above the other, a third beside them](screenshots/table-stack.png) |
 
 - Each laid card keeps its own top edge: its number and suit, its name, what
   runs in it, its context and status, and two keys: **fill the table** with

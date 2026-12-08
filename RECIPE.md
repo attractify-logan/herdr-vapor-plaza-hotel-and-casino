@@ -128,15 +128,20 @@ the chip's flip off.
   its sun still. A tab you "put away" (`tab.settle`) leaves the hand
   until its agent wants you; its deck's menu still lists it.
 - **The table** (`table.js`): the layout's `table` node is a stack of `main`
-  (the active tab block) and `spread` (a row, or a column of rows, of slots).
+  (the active tab block) and `spread`: a row of up to three columns, each one
+  slot or a column of up to three slots, so cards lie side by side and one
+  above another (six at most).
   A slot is a column: a 26 px block for the `slot` role with
-  `props: { tab }`, then one `{ "terminal": … }` block per terminal of that
-  tab, each with a 5 px cream border and a yellow `focus.border` (Herdr turns
+  `props: { tab, col }`, then one `{ "terminal": … }` block per terminal of that
+  tab (in a row instead when the card lies across the whole table), each with a 5 px cream border and a yellow `focus.border` (Herdr turns
   a terminal block's own border when it has the keyboard). Laying, picking up
   and filling rewrite that node with `layout.set` and pick the stack's child
-  with `layout.select`; shared `vw.table` = `{ tabs, zoom, show, sig, at }`
-  mirrors it for redraws. Rows: up to three in one, four as 2 + 2, five as
-  3 + 2, six as 3 + 3. Node ids replace anything but letters and digits (a
+  with `layout.select`; shared `vw.table` = `{ cols, tabs, zoom, show, sig, at }`
+  mirrors it for redraws (`cols`: tab ids top to bottom, columns left to
+  right). A card laid from a menu takes a new column while there are fewer
+  than three, then goes under the shortest. Filling the table with one card
+  writes one row with the others hidden; `col` in each header's props keeps
+  the arrangement. Node ids replace anything but letters and digits (a
   remote id has a slash); a slot's tab is read from its header's props.
 - **Keeping it true** (`Hand.syncTable`, on every redraw): laid tabs that are
   gone, or whose terminals changed, are laid again; the spread shows exactly
@@ -147,9 +152,12 @@ the chip's flip off.
   or, after 6 px, a drag. The hand opens a frameless `kind: "window"` overlay
   over the whole window; it draws the card at the pointer
   (`on_window_mouse_move`, springs on `left` and `top`), outlines the place it
-  would take (the cell of the arrangement with one more card that the pointer
-  is over), and on release lays it there, or flies it back. In the hand the
-  card's place is a dashed outline until then.
+  would take, and on release lays it there, or flies it back. The place goes
+  by the laid card under the pointer and its nearest edge (`dropPlace`): left
+  or right makes a new column beside that card's column, top or bottom puts it
+  above or below that card; with no room that way it takes the other, and
+  with none at all the card says so. Dragging a card that is already laid
+  moves it. In the hand the card's place is a dashed outline until then.
 - **Right-click**: a card (Lay on the Table or Pick Up, Rename Tab…, Move
   Left, Move Right, Put Away, its helper threads, New Tab Here, Close Tab); a deck (its tabs, New Tab Here,
   Rename Space…, Show in Finder, Close Space…).
