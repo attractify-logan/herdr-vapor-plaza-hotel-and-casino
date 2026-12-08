@@ -1,0 +1,9 @@
+{
+  "layout:vaporwave": {
+    "ctrl-escape": "vaporwave.start",
+    "cmd-j": "vaporwave.next",
+    "f2": "vaporwave.renametab",
+    "shift-f2": "vaporwave.renamespace",
+    "cmd-w": "vaporwave.closetab"
+  }
+}
