@@ -29,11 +29,11 @@ import { h_flex, v_flex } from "gpui-base";
 import { spaces, agents, terminals, panes, machines, focused, run, shared, setShared, openOverlay, nextCommand, knownAgents, layouts, layout, settings, setBadge, window as appWindow } from "herdr";
 import {
   A, C, PX, ICON, GLYPH, STATUS_WORD, HAND_H, zoom, unzoom, scaled, viewport, capButton, statusMark, gauge, signText, suitOf, suitIcon, brandOf, ago, contextLevels,
-  programIcon, tabLabel, leadProgram, agentName, withStatus, openMenu, closeMenus, shortcut, pref, spaceItems, newSpaceItems, perform, openSheet, askCloseTab,
+  programIcon, tabLabel, leadProgram, agentName, withStatus, openMenu, closeMenus, shortcut, pref, setPref, spaceItems, newSpaceItems, perform, openSheet, askCloseTab,
   CHIP_FLIP, JOKERS, JOKER_SIZE, DECK_BACKS, deckBackOf, AGENT_ARGV,
 } from "./kit.js";
 import { refreshUsage, usageIcons, usageItems, usageList, usageSentence, usedOf, leftOf, topPct, KINDS } from "./usage.js";
-import Reel, { FRAME_MS, tick } from "./reel.js";
+import Reel, { FRAME_MS, tick, nowFrame } from "./reel.js";
 import { table, tableFromLayout, tableSig, setTable, showTable, layTab, pickUp, clearTable, tabTerminals, tabOfTerminal, selectTab, TABLE_MAX } from "./table.js";
 
 // How far a card hangs down, by what its agent is doing. A working card comes down
@@ -206,10 +206,12 @@ export default class Hand {
     // Card deal-in animation: tabs seen before vs newly dealt tabs that spring in from the top edge.
     this.seenTabs = null;
     this.dealing = new Set();
-    // Balatro Joker trigger bounce state: key -> { seq, hop, badge }; offset rotates which Jokers sit first.
+    // Balatro Joker trigger bounce state: key -> { seq, hop, badge, text, bg, fg }; offset rotates which Jokers sit first.
     this.jokerPop = new Map();
     this.jokerShown = new Set();
     this.jokerOffset = 0;
+    this.extinct = false; // Gros Michel's iconic 1-in-6 brief vanish gag
+    this.chipFrom = 0;
     // Moving pictures (reel.js): a reel for each working card, by tab, the Jimbo chip's flip,
     // and the animated Balatro Jokers on the rail.
     // want: what the last redraw asked for; shown: the reels it used; gone: ones to let go.
@@ -217,7 +219,7 @@ export default class Hand {
     this.want = new Map();
     this.shown = new Set();
     this.gone = [];
-    this.chip = cx.new(Reel, { sheet: ICON.chipFlip, n: CHIP_FLIP.n, w: 50, h: 50 + CHIP_FLIP.hop + CHIP_FLIP.shadow, every: CHIP_FLIP.every });
+    this.chip = cx.new(Reel, { sheet: ICON.chipFlip, n: CHIP_FLIP.n, w: 50, h: 50 + CHIP_FLIP.hop + CHIP_FLIP.shadow, every: CHIP_FLIP.every, from: 0 });
     this.jokerReels = new Map(
       JOKERS.map((j, i) => [j.key, cx.new(Reel, { sheet: j.reel, n: j.n, w: JOKER_SIZE.w, h: JOKER_SIZE.h, from: i * 3 })]),
     );
@@ -370,27 +372,105 @@ export default class Hand {
     for (const r of this.reels.values()) cx.notify(r.e);
     // Tick visible Balatro Joker reels on the shared clock (only when Moving Pictures is on).
     if (on) for (const key of this.jokerShown) cx.notify(this.jokerReels.get(key));
-    // Jimbo looks up, laughs, and flips the Plaza chip once in a while.
-    if (on && n % CHIP_FLIP.every <= CHIP_FLIP.n) cx.notify(this.chip);
+    // Jimbo looks up, laughs, and flips the Plaza chip once in a while (or when retriggered by Hanging Chad).
+    if (on && (n + this.chipFrom) % CHIP_FLIP.every <= CHIP_FLIP.n) cx.notify(this.chip);
+  }
+
+  /** Immediately plays Jimbo's look-up, laugh, and chip flip animation from frame 0. */
+  triggerChip(cx) {
+    if (!pref("motion")) return;
+    this.chipFrom = (CHIP_FLIP.every - (nowFrame() % CHIP_FLIP.every)) % CHIP_FLIP.every;
+    this.chip.set_props({ sheet: ICON.chipFlip, n: CHIP_FLIP.n, w: 50, h: 50 + CHIP_FLIP.hop + CHIP_FLIP.shadow, every: CHIP_FLIP.every, from: this.chipFrom });
+    cx.notify(this.chip);
   }
 
   /** Trigger a snappy Balatro bounce + mult badge pop on a Joker card. */
-  triggerJoker(key, cx) {
+  triggerJoker(key, cx, o = {}) {
     const seq = (this.jokerPop.get(key)?.seq ?? 0) + 1;
-    this.jokerPop.set(key, { seq, hop: true, badge: true });
+    this.jokerPop.set(key, { seq, hop: true, badge: true, text: o.text ?? null, bg: o.bg ?? null, fg: o.fg ?? null });
     cx.notify();
-    cx.timer.after(240, (cx) => {
+    cx.timer.after(o.hopMs ?? 240, (cx) => {
       const cur = this.jokerPop.get(key);
       if (!cur || cur.seq !== seq) return;
       this.jokerPop.set(key, { ...cur, hop: false });
       cx.notify();
     });
-    cx.timer.after(1150, (cx) => {
+    cx.timer.after(o.badgeMs ?? 1300, (cx) => {
       const cur = this.jokerPop.get(key);
       if (!cur || cur.seq !== seq) return;
       this.jokerPop.delete(key);
       cx.notify();
     });
+  }
+
+  /** Runs each Balatro Joker's thematic, non-disruptive Vapor Plaza ability on click. */
+  activateJoker(key, cx) {
+    if (key === "gros-michel") {
+      // Gros Michel: +15 Mult & cycles Terminal Colours, with Balatro's iconic 1-in-6 "EXTINCT!" gag.
+      const l = layout() ?? {};
+      const cur = typeof (l.theme ?? settings()?.theme) === "string" ? (l.theme ?? settings()?.theme) : PROFILES[0][0];
+      const idx = PROFILES.findIndex(([name]) => name === cur);
+      const [nextName, nextLabel, nextOwn] = PROFILES[(idx + 1) % PROFILES.length];
+      perform(profileAct(nextName, nextOwn));
+      if (Math.random() < 1 / 6) {
+        this.triggerJoker(key, cx, { text: "EXTINCT!", bg: C.tomato, fg: "#ffffff", badgeMs: 1400 });
+        cx.timer.after(420, (cx) => {
+          this.extinct = true;
+          cx.notify();
+        });
+        cx.timer.after(4400, (cx) => {
+          this.extinct = false;
+          this.triggerJoker(key, cx, { text: "SAFE!", bg: C.yellow, fg: C.ink });
+        });
+      } else {
+        this.triggerJoker(key, cx, { text: nextLabel.toUpperCase() });
+      }
+      return;
+    }
+    if (key === "baron") {
+      // Baron: tours the royal suites — cycles Hotel Casino Wallpapers.
+      const paper = String(layout()?.background?.image ?? "");
+      const idx = WALLPAPERS.findIndex(([name]) => paper.endsWith(`/${name}.jpg`));
+      const [nextName, nextLabel] = WALLPAPERS[(idx + 1) % WALLPAPERS.length];
+      perform({ look: { background: { image: `${A}/img/wall/${nextName}.jpg`, fit: "cover" } } });
+      this.triggerJoker(key, cx, { text: nextLabel.toUpperCase() });
+      return;
+    }
+    if (key === "hanging-chad") {
+      // Hanging Chad: retriggers Plaza Points + Jimbo's chip flip, bouncing 2 additional times (×3 total)!
+      refreshUsage(true);
+      this.triggerChip(cx);
+      this.triggerJoker(key, cx, { text: "RETRIGGER!", hopMs: 170, badgeMs: 1600 });
+      cx.timer.after(270, (cx) => this.triggerJoker(key, cx, { text: "AGAIN! ×2", hopMs: 170, badgeMs: 1300 }));
+      cx.timer.after(540, (cx) => this.triggerJoker(key, cx, { text: "AGAIN! ×3", hopMs: 210, badgeMs: 1200 }));
+      return;
+    }
+    if (key === "jimbo") {
+      // Classic Joker: cycles Balatro Deck Backs across the hand.
+      const modes = ["auto", ...DECK_BACKS.map((d) => d.key)];
+      const cur = pref("deckBack") ?? "auto";
+      const next = modes[(modes.indexOf(cur) + 1) % modes.length];
+      setPref("deckBack", next);
+      const label = next === "auto" ? "AUTO DECKS" : (DECK_BACKS.find((d) => d.key === next)?.name ?? next).toUpperCase();
+      this.triggerJoker(key, cx, { text: label });
+      return;
+    }
+    if (key === "brainstorm") {
+      // Clicking Brainstorm copies the leftmost Joker's bounce (drag beside a card to clone left!).
+      this.triggerJoker(key, cx);
+      const leftKey = JOKERS[this.jokerOffset % JOKERS.length]?.key;
+      if (leftKey && leftKey !== "brainstorm") cx.timer.after(140, (cx) => this.triggerJoker(leftKey, cx));
+      return;
+    }
+    if (key === "blueprint") {
+      // Clicking Blueprint copies the Joker to its right's bounce (drag beside a card to clone right!).
+      this.triggerJoker(key, cx);
+      const bpIdx = JOKERS.findIndex((x) => x.key === "blueprint");
+      const rightKey = JOKERS[(bpIdx + 1) % JOKERS.length]?.key;
+      if (rightKey && rightKey !== "blueprint") cx.timer.after(140, (cx) => this.triggerJoker(rightKey, cx));
+      return;
+    }
+    this.triggerJoker(key, cx);
   }
 
   /** The pointer came onto a card, or left it. Cards overlap and every card under the pointer
@@ -434,7 +514,7 @@ export default class Hand {
     if (!v) return;
     p.dragging = true;
     closeMenus();
-    if (p.blueprint) {
+    if (p.copyKind) {
       const b = p.bounds ?? { x: p.at.x - scaled(JOKER_SIZE.w / 2), y: scaled(4) };
       openOverlay({
         mod: "vaporwave",
@@ -445,7 +525,7 @@ export default class Hand {
         at: { x: 0, y: 0 },
         props: {
           role: "drag",
-          kind: "blueprint",
+          kind: p.copyKind,
           joker: p.joker,
           slots: this.cardSlots,
           from: { x: b.x, y: b.y },
@@ -453,7 +533,7 @@ export default class Hand {
           pt: { x: e.position.x, y: e.position.y },
         },
       });
-      setShared("vw.drag", { joker: "blueprint" });
+      setShared("vw.drag", { joker: p.copyKind });
       cx.notify();
       return;
     }
@@ -485,9 +565,10 @@ export default class Hand {
   /** The card comes back to its place in the hand once it has flown home (or landed). */
   dragEnd(cx) {
     cx.timer.after(230, (cx) => {
-      const wasCopied = Boolean(shared("vw.drag")?.copied);
+      const drag = shared("vw.drag");
+      const copiedJoker = drag?.copied ? drag.joker : null;
       setShared("vw.drag", null);
-      if (wasCopied) this.triggerJoker("blueprint", cx);
+      if (copiedJoker) this.triggerJoker(copiedJoker, cx);
       else cx.notify?.();
     });
   }
@@ -964,14 +1045,14 @@ export default class Hand {
       });
   }
 
-  /** One animated Balatro Joker card on the hand rail: hovers down on a spring, clicks to trigger.
-   *  Blueprint can also be dragged next to any tab card to clone & launch that exact agent. */
+  /** One animated Balatro Joker card on the hand rail: hovers down on a spring, clicks to activate
+   *  its thematic power; Blueprint and Brainstorm can be dragged beside any card to clone that agent. */
   jokerCard(j, busyCount, tableCount) {
     const hot = this.hotJoker === j.key;
     const pop = this.jokerPop.get(j.key);
-    const isBlueprint = j.key === "blueprint";
-    // Blueprint in the air: leave a dashed cobalt slot in the Joker tray.
-    if (isBlueprint && shared("vw.drag")?.joker === "blueprint") {
+    const isCopy = j.key === "blueprint" || j.key === "brainstorm";
+    // Copy Joker in the air: leave a dashed cobalt/red slot in the Joker tray.
+    if (isCopy && shared("vw.drag")?.joker === j.key) {
       return div()
         .id(`joker-${j.key}`)
         .relative()
@@ -988,8 +1069,33 @@ export default class Hand {
             .rounded(6)
             .border(2)
             .border_dashed()
-            .border_color("#8fd8ffcc")
-            .bg("#1f44d644"),
+            .border_color(j.key === "brainstorm" ? "#ff9890cc" : "#8fd8ffcc")
+            .bg(j.key === "brainstorm" ? "#e2382c38" : "#1f44d644"),
+        );
+    }
+    // Gros Michel's iconic 1-in-6 "EXTINCT!" vanish (returns automatically after 4s).
+    if (j.key === "gros-michel" && this.extinct) {
+      return div()
+        .id(`joker-${j.key}`)
+        .relative()
+        .flex_none()
+        .w(JOKER_SIZE.w)
+        .h(HAND_H - 2)
+        .child(
+          v_flex()
+            .absolute()
+            .top(4)
+            .left(0)
+            .w(JOKER_SIZE.w)
+            .h(JOKER_SIZE.h)
+            .rounded(6)
+            .border(2)
+            .border_dashed()
+            .border_color("#ffd21f80")
+            .bg("#00000030")
+            .items_center()
+            .justify_center()
+            .child(div().font_weight(700).text_size(9).text_color(C.yellow).child("EXTINCT!")),
         );
     }
     const moving = pref("motion");
@@ -1031,15 +1137,15 @@ export default class Hand {
               .child(reel ?? image(j.img).w(JOKER_SIZE.w).h(JOKER_SIZE.h)),
           ),
       )
-      // Balatro trigger pill ("+15 MULT", "COPY →", "RETRIGGER!") popping over the card's foot.
+      // Balatro trigger pill ("+15 MULT", "COPY →", "RETRIGGER!", etc.) popping over the card's foot.
       .when(Boolean(pop?.badge), (el) =>
         el.child(
           div()
             .id(`joker-pop-${j.key}`)
             .absolute()
             .bottom(2)
-            .left(-4)
-            .right(-4)
+            .left(-8)
+            .right(-8)
             .flex()
             .justify_center()
             .child(
@@ -1047,15 +1153,15 @@ export default class Hand {
                 .px(4)
                 .py(1)
                 .rounded(4)
-                .bg(j.popBg)
+                .bg(pop.bg ?? j.popBg)
                 .border(1)
                 .border_color(C.ink)
                 .font_weight(700)
                 .text_size(9)
                 .line_height("10px")
                 .whitespace_nowrap()
-                .text_color(j.popFg)
-                .child(j.pop),
+                .text_color(pop.fg ?? j.popFg)
+                .child(pop.text ?? j.pop),
             ),
         ),
       )
@@ -1065,20 +1171,20 @@ export default class Hand {
         this.hotJoker = next;
         cx.notify();
       })
-      .tooltip(`${j.name} — ${j.blurb}${liveNote} · click to trigger · right-click to cycle`)
+      .tooltip(`${j.name} — ${j.blurb}${liveNote} · right-click to cycle Jokers`)
       .on_mouse_down("left", (e, cx) => {
         cx.stop_propagation();
-        if (isBlueprint) {
+        if (isCopy) {
           this.press = {
-            blueprint: true,
+            copyKind: j.key,
             joker: j,
             at: { x: e.position.x, y: e.position.y },
             bounds: e.bounds ?? null,
-            go: () => this.triggerJoker(j.key, cx),
+            go: () => this.activateJoker(j.key, cx),
           };
           return;
         }
-        this.triggerJoker(j.key, cx);
+        this.activateJoker(j.key, cx);
       })
       .on_mouse_down("right", (_e, cx) => {
         cx.stop_propagation();
@@ -1289,16 +1395,36 @@ export default class Hand {
       refreshUsage(true);
     }
     const all = spaces();
-    // Detect newly dealt tabs so they spring down into the hand like dealt cards.
+    // Detect newly dealt tabs so they spring down into the hand like dealt cards,
+    // and position Blueprint (right) / Brainstorm (left) cloned cards on the matching side.
     const liveIds = all.flatMap((s) => s.tabs.map((t) => t.id));
     if (this.seenTabs === null) {
       if (liveIds.length) this.seenTabs = new Set(liveIds);
     } else {
       const fresh = liveIds.filter((id) => !this.seenTabs.has(id));
       if (fresh.length) {
+        const pending = shared("vw.pendingCopy");
         for (const id of fresh) {
           this.seenTabs.add(id);
           this.dealing.add(id);
+          if (pending && Date.now() - pending.at < 4500) {
+            const owner = all.find((s) => s.tabs.some((t) => t.id === id));
+            if (owner?.id === pending.space) {
+              setShared("vw.pendingCopy", null);
+              const wantIdx = Math.max(1, Math.min(owner.tabs.length, pending.index));
+              run("tab.move", { id, index: wantIdx });
+              // If the copied card is already laid on the table, lay the clone beside it on its side too!
+              const T = table();
+              if (pending.targetTab && T.tabs.includes(pending.targetTab) && T.tabs.length < TABLE_MAX && T.cols.length < 3) {
+                const cols = T.cols.map((c) => [...c]);
+                const ci = cols.findIndex((c) => c.includes(pending.targetTab));
+                if (ci >= 0) {
+                  cols.splice(pending.side === "left" ? ci : ci + 1, 0, [id]);
+                  cx.timer.after(180, () => layTab(id, { cols }));
+                }
+              }
+            }
+          }
         }
         cx.timer.after(20, (cx) => {
           for (const id of fresh) this.dealing.delete(id);
@@ -1508,6 +1634,7 @@ export default class Hand {
       // Hand layout starts at left = 10 (pl) + 62 (chip) + 8 (gap) = 80 design px.
       cardSlots.push({
         tab: id,
+        index: it.c.t.index,
         space: it.g.s.id,
         spaceName: it.g.s.name,
         suit: suitOf(it.g.s),

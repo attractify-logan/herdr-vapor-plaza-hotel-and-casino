@@ -517,12 +517,12 @@ export const CHIP_FLIP = { n: 26, hop: 7, shadow: 4, every: 115 };
  *  exact Balatro 71:95 proportions, matching the 84px height of a working card in the hand). */
 export const JOKER_SIZE = { w: 63, h: 84 };
 export const JOKERS = [
-  { key: "blueprint", name: "Blueprint", pop: "COPY →", popBg: C.cobalt, popFg: "#ffffff", blurb: "Drag next to any card to copy & open that exact agent", img: `${A}/img/sprites/joker-blueprint.png`, reel: `${A}/img/sprites/reel-joker-blueprint.png`, n: 16 },
-  { key: "brainstorm", name: "Brainstorm", pop: "← COPY", popBg: C.tomato, popFg: "#ffffff", blurb: "Copies ability of leftmost Joker", img: `${A}/img/sprites/joker-brainstorm.png`, reel: `${A}/img/sprites/reel-joker-brainstorm.png`, n: 16 },
-  { key: "gros-michel", name: "Gros Michel", pop: "+15 MULT", popBg: C.yellow, popFg: C.ink, blurb: "+15 Mult · Safe! (Never goes extinct here)", img: `${A}/img/sprites/joker-gros-michel.png`, reel: `${A}/img/sprites/reel-joker-gros-michel.png`, n: 16 },
-  { key: "baron", name: "Baron", pop: "×1.5 MULT", popBg: C.red, popFg: "#ffffff", blurb: "×1.5 Mult for each working agent in hand", img: `${A}/img/sprites/joker-baron.png`, reel: `${A}/img/sprites/reel-joker-baron.png`, n: 16 },
-  { key: "hanging-chad", name: "Hanging Chad", pop: "RETRIGGER!", popBg: C.teal, popFg: "#ffffff", blurb: "Retriggers first played card 2 extra times", img: `${A}/img/sprites/joker-hanging-chad.png`, reel: `${A}/img/sprites/reel-joker-hanging-chad.png`, n: 16 },
-  { key: "jimbo", name: "Joker", pop: "+4 MULT", popBg: C.need, popFg: "#ffffff", blurb: "+4 Mult · Welcome to Vapor Plaza", img: `${A}/img/sprites/joker-jimbo.png`, reel: `${A}/img/sprites/reel-joker-jimbo.png`, n: 16 },
+  { key: "blueprint", name: "Blueprint", pop: "COPY →", popBg: C.cobalt, popFg: "#ffffff", blurb: "Drag beside a card to clone that agent on the right", img: `${A}/img/sprites/joker-blueprint.png`, reel: `${A}/img/sprites/reel-joker-blueprint.png`, n: 16 },
+  { key: "brainstorm", name: "Brainstorm", pop: "← COPY", popBg: C.tomato, popFg: "#ffffff", blurb: "Drag beside a card to clone that agent on the left", img: `${A}/img/sprites/joker-brainstorm.png`, reel: `${A}/img/sprites/reel-joker-brainstorm.png`, n: 16 },
+  { key: "gros-michel", name: "Gros Michel", pop: "+15 MULT", popBg: C.yellow, popFg: C.ink, blurb: "Click to cycle terminal colours (1 in 6 chance: Extinct!)", img: `${A}/img/sprites/joker-gros-michel.png`, reel: `${A}/img/sprites/reel-joker-gros-michel.png`, n: 16 },
+  { key: "baron", name: "Baron", pop: "×1.5 MULT", popBg: C.red, popFg: "#ffffff", blurb: "Click to tour hotel wallpapers (×1.5 per working agent)", img: `${A}/img/sprites/joker-baron.png`, reel: `${A}/img/sprites/reel-joker-baron.png`, n: 16 },
+  { key: "hanging-chad", name: "Hanging Chad", pop: "RETRIGGER!", popBg: C.teal, popFg: "#ffffff", blurb: "Click to retrigger Plaza Points & Jimbo's chip flip (×3)", img: `${A}/img/sprites/joker-hanging-chad.png`, reel: `${A}/img/sprites/reel-joker-hanging-chad.png`, n: 16 },
+  { key: "jimbo", name: "Joker", pop: "+4 MULT", popBg: C.need, popFg: "#ffffff", blurb: "Click to cycle Balatro deck backs", img: `${A}/img/sprites/joker-jimbo.png`, reel: `${A}/img/sprites/reel-joker-jimbo.png`, n: 16 },
 ];
 
 /** Actual Balatro deck backs for spaces in the hand (exact Balatro Wiki designs in Vapor Plaza palette). */

@@ -12,6 +12,8 @@ const CLOCK = (globalThis.__vaporwaveClock ??= { n: 0 });
 
 /** Steps every reel on by one frame; returns the frame count. */
 export const tick = () => ++CLOCK.n;
+/** Current global reel frame count. */
+export const nowFrame = () => CLOCK.n;
 
 /**
  * props: sheet (the picture's path), n (its frames), w, h (one frame, design px),

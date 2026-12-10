@@ -48,39 +48,49 @@ export default class Drag {
     return place ?? { full: true, tight: true };
   }
 
-  /** Which tab card in the hand Blueprint is hovering beside/over, or null. */
-  blueprintTarget() {
+  /** Which tab card in the hand a copy Joker (Blueprint or Brainstorm) is hovering beside/over, or null. */
+  copyTarget() {
     const slots = this.p.slots ?? [];
     if (!slots.length) return null;
     const px = unzoom(this.pt.x);
     const py = unzoom(this.pt.y);
     if (py > HAND_H + 64) return null;
-    // 1. Directly over a card's visible slice.
     const direct = slots.find((s) => px >= s.x && px <= s.x + s.w);
     if (direct) return direct;
-    // 2. Classic Balatro Blueprint pose: placed immediately to the LEFT of a card (copying right!).
-    const toRight = slots
-      .filter((s) => s.x >= px - 8 && s.x - px <= 68)
-      .sort((a, b) => a.x - b.x)[0];
-    if (toRight) return toRight;
-    // 3. Also accept immediately to the RIGHT of a card so "next to a card" always works.
-    const toLeft = slots
-      .filter((s) => px >= s.x + s.w && px - (s.x + s.w) <= 56)
-      .sort((a, b) => (px - (a.x + a.w)) - (px - (b.x + b.w)))[0];
-    return toLeft ?? null;
+    const isBrainstorm = this.p.kind === "brainstorm";
+    const toRight = () =>
+      slots
+        .filter((s) => s.x >= px - 8 && s.x - px <= 68)
+        .sort((a, b) => a.x - b.x)[0];
+    const toLeft = () =>
+      slots
+        .filter((s) => px >= s.x + s.w && px - (s.x + s.w) <= 68)
+        .sort((a, b) => (px - (a.x + a.w)) - (px - (b.x + b.w)))[0];
+    // Blueprint glances right (prefers card to its right); Brainstorm glances left (prefers card to its left).
+    return (isBrainstorm ? toLeft() ?? toRight() : toRight() ?? toLeft()) ?? null;
   }
 
   finish(cx) {
     if (this.end) return;
     const id = this.p.overlay ?? props()?.overlay;
-    if (this.p.kind === "blueprint") {
-      const target = this.blueprintTarget();
+    if (this.p.kind === "blueprint" || this.p.kind === "brainstorm") {
+      const isBrainstorm = this.p.kind === "brainstorm";
+      const target = this.copyTarget();
       if (target) {
         const args = { space: target.space };
         if (target.folder) args.folder = target.folder;
         if (target.argv?.length) args.argv = target.argv;
+        // Hand watches vw.pendingCopy and moves the freshly dealt tab to the right (Blueprint)
+        // or left (Brainstorm) of the copied card — and lays it on that side if target is on the table.
+        setShared("vw.pendingCopy", {
+          space: target.space,
+          targetTab: target.tab,
+          index: isBrainstorm ? Math.max(1, target.index ?? 1) : (target.index ?? 1) + 1,
+          side: isBrainstorm ? "left" : "right",
+          at: Date.now(),
+        });
         run("tab.new", args);
-        setShared("vw.drag", { joker: "blueprint", copied: true });
+        setShared("vw.drag", { joker: this.p.kind, copied: true });
       }
       this.end = { x: this.p.from?.x ?? this.pt.x, y: this.p.from?.y ?? 4, copied: Boolean(target) };
       cx.notify();
@@ -95,9 +105,10 @@ export default class Drag {
     cx.timer.after(this.end.gone ? 190 : 240, () => closeOverlay(id));
   }
 
-  renderBlueprint() {
+  renderCopyJoker() {
+    const isBrainstorm = this.p.kind === "brainstorm";
     const j = this.p.joker ?? {};
-    const target = this.end ? null : this.blueprintTarget();
+    const target = this.end ? null : this.copyTarget();
     const grab = this.p.grab ?? { dx: scaled(BP_W / 2), dy: scaled(BP_H / 2) };
     const at = this.end ?? { x: this.pt.x - grab.dx, y: this.pt.y - grab.dy };
     const shX = this.end ? 2 : Math.max(-2, Math.min(16, Math.round(7 - this.vel.x * 0.45)));
@@ -106,7 +117,7 @@ export default class Drag {
     const winW = v ? unzoom(v.width) : 1400;
 
     const card = div()
-      .id("vw-bp-drag-card")
+      .id(`vw-${this.p.kind}-drag-card`)
       .absolute()
       .left(unzoom(at.x))
       .top(unzoom(at.y))
@@ -116,7 +127,7 @@ export default class Drag {
       .spring("top", { response: this.end ? 200 : 58, damping: this.end ? 0.66 : 0.76 })
       .child(
         div()
-          .id("vw-bp-drag-shadow")
+          .id(`vw-${this.p.kind}-drag-shadow`)
           .absolute()
           .top(shY)
           .left(shX)
@@ -128,29 +139,63 @@ export default class Drag {
           .spring("top", { response: 140, damping: 0.75 }),
       )
       .child(image(j.img).absolute().top(0).left(0).w(BP_W).h(BP_H))
-      // Classic Balatro right-arrow badge when Blueprint locks onto a card to copy!
+      // Arrow badge on the edge matching each Joker's Balatro gaze (Blueprint → right, Brainstorm ← left).
       .when(Boolean(target), (el) =>
         el.child(
           div()
             .absolute()
             .top(34)
-            .right(-14)
+            .when(isBrainstorm, (x) => x.left(-14))
+            .when(!isBrainstorm, (x) => x.right(-14))
             .px(5)
             .py(2)
             .rounded(5)
-            .bg(C.yellow)
+            .bg(isBrainstorm ? C.tomato : C.yellow)
             .border(1)
             .border_color(C.ink)
             .font_weight(700)
             .text_size(12)
-            .text_color(C.ink)
-            .child("→"),
+            .text_color(isBrainstorm ? "#ffffff" : C.ink)
+            .child(isBrainstorm ? "←" : "→"),
         ),
       );
 
-    const pillW = 248;
+    const pillW = 252;
     const pillX = target ? Math.max(10, Math.min(winW - pillW - 10, Math.round(target.x + target.fullW / 2 - pillW / 2))) : 0;
     const targetName = target ? String(target.agentName ?? "Agent") : "";
+    const capTitle = isBrainstorm
+      ? pref("kana")
+        ? "BRAINSTORM  コピー"
+        : "BRAINSTORM COPY"
+      : pref("kana")
+        ? "BLUEPRINT  コピー"
+        : "BLUEPRINT COPY";
+    const infoCol = v_flex()
+      .flex_1()
+      .min_w(0)
+      .gap(2)
+      .child(div().truncate().font_weight(700).text_size(12).text_color(C.ink).child(`New ${targetName}`))
+      .child(
+        h_flex()
+          .gap(4)
+          .items_center()
+          .when(Boolean(target?.suit), (x) => x.child(suitIcon(target.suit, 9)))
+          .child(
+            div()
+              .flex_1()
+              .min_w(0)
+              .truncate()
+              .text_color(C.inkDim)
+              .child(`Deal ${isBrainstorm ? "left" : "right"} in ${target?.spaceName ?? ""}`),
+          ),
+      );
+    const thumb = image(j.img).flex_none().w(24).h(32);
+    const arrow = div()
+      .flex_none()
+      .font_weight(700)
+      .text_size(13)
+      .text_color(isBrainstorm ? C.tomato : C.cobalt)
+      .child(isBrainstorm ? "←" : "→");
 
     return div()
       .id("vw-drag")
@@ -174,8 +219,6 @@ export default class Drag {
         if (!this.end && e.position) this.pt = e.position;
         this.finish(cx);
       })
-      // Highlight the card Blueprint will copy with Vapor Plaza's dashed sign-yellow frame
-      // and a native cream card slab with a yellow sign band ("BLUEPRINT COPY").
       .when(Boolean(target), (el) =>
         el
           .child(
@@ -205,29 +248,14 @@ export default class Drag {
                   v_flex()
                     .flex_1()
                     .min_w(0)
-                    .child(caption({ id: "vw-bp-cap", h: 21, r: 7, title: pref("kana") ? "BLUEPRINT  コピー" : "BLUEPRINT COPY" }))
+                    .child(caption({ id: "vw-bp-cap", h: 21, r: 7, title: capTitle }))
                     .child(
                       h_flex()
                         .px(9)
                         .py(7)
                         .gap(8)
                         .items_center()
-                        .child(image(j.img).flex_none().w(24).h(32))
-                        .child(div().flex_none().font_weight(700).text_size(13).text_color(C.cobalt).child("→"))
-                        .child(
-                          v_flex()
-                            .flex_1()
-                            .min_w(0)
-                            .gap(2)
-                            .child(div().truncate().font_weight(700).text_size(12).text_color(C.ink).child(`New ${targetName}`))
-                            .child(
-                              h_flex()
-                                .gap(4)
-                                .items_center()
-                                .when(Boolean(target.suit), (x) => x.child(suitIcon(target.suit, 9)))
-                                .child(div().flex_1().min_w(0).truncate().text_color(C.inkDim).child(`Deal into ${target.spaceName}`)),
-                            ),
-                        ),
+                        .children(isBrainstorm ? [infoCol, arrow, thumb] : [thumb, arrow, infoCol]),
                     ),
                   { bg: C.cream, r: 8, sh: 4, pad: 0 },
                 ),
@@ -243,7 +271,11 @@ export default class Drag {
             .top(unzoom(at.y) + BP_H + 12)
             .child(
               slab(
-                div().whitespace_nowrap().font_weight(700).text_color(C.ink).child("Hold beside a card to copy its agent"),
+                div()
+                  .whitespace_nowrap()
+                  .font_weight(700)
+                  .text_color(C.ink)
+                  .child(isBrainstorm ? "Hold beside a card to copy left" : "Hold beside a card to copy right"),
                 { bg: C.cream, r: 6, sh: 3, pad: [4, 8] },
               ),
             ),
@@ -252,7 +284,7 @@ export default class Drag {
   }
 
   render(_cx) {
-    if (this.p.kind === "blueprint") return this.renderBlueprint();
+    if (this.p.kind === "blueprint" || this.p.kind === "brainstorm") return this.renderCopyJoker();
     const c = this.p.card ?? {};
     const w = c.w ?? 112;
     const inner = w - 10;
