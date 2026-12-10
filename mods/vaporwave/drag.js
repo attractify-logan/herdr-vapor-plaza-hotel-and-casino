@@ -10,17 +10,21 @@
 
 import { div, image } from "gpui-kit";
 import { h_flex, v_flex } from "gpui-base";
-import { props, closeOverlay } from "herdr";
-import { C, PX, HAND_H, unzoom, zoom, viewport, suitIcon, signText } from "./kit.js";
+import { props, closeOverlay, run, setShared } from "herdr";
+import { C, PX, HAND_H, unzoom, scaled, zoom, viewport, suitIcon, signText } from "./kit.js";
 import { table, activeTab, layTab, layBase, dropPlace, TABLE_MAX, TABLE_GAP, TABLE_PAD } from "./table.js";
 
 const ART = { w: 124, h: 48 };
 const CARD_H = 74;
+// Canonical Balatro Joker card dimensions in the air (71x95).
+const BP_W = 71;
+const BP_H = 95;
 
 export default class Drag {
   init(p, _cx) {
     this.p = p ?? props() ?? {};
     this.pt = this.p.pt ?? { x: 0, y: 0 };
+    this.vel = { x: 0, y: 0 };
     this.end = null; // { x, y } window px: where the card is flying to, once let go
   }
 
@@ -44,10 +48,46 @@ export default class Drag {
     return place ?? { full: true, tight: true };
   }
 
+  /** Which tab card in the hand Blueprint is hovering beside/over, or null. */
+  blueprintTarget() {
+    const slots = this.p.slots ?? [];
+    if (!slots.length) return null;
+    const px = unzoom(this.pt.x);
+    const py = unzoom(this.pt.y);
+    if (py > HAND_H + 64) return null;
+    // 1. Directly over a card's visible slice.
+    const direct = slots.find((s) => px >= s.x && px <= s.x + s.w);
+    if (direct) return direct;
+    // 2. Classic Balatro Blueprint pose: placed immediately to the LEFT of a card (copying right!).
+    const toRight = slots
+      .filter((s) => s.x >= px - 8 && s.x - px <= 68)
+      .sort((a, b) => a.x - b.x)[0];
+    if (toRight) return toRight;
+    // 3. Also accept immediately to the RIGHT of a card so "next to a card" always works.
+    const toLeft = slots
+      .filter((s) => px >= s.x + s.w && px - (s.x + s.w) <= 56)
+      .sort((a, b) => (px - (a.x + a.w)) - (px - (b.x + b.w)))[0];
+    return toLeft ?? null;
+  }
+
   finish(cx) {
     if (this.end) return;
-    const zn = this.zone();
     const id = this.p.overlay ?? props()?.overlay;
+    if (this.p.kind === "blueprint") {
+      const target = this.blueprintTarget();
+      if (target) {
+        const args = { space: target.space };
+        if (target.folder) args.folder = target.folder;
+        if (target.argv?.length) args.argv = target.argv;
+        run("tab.new", args);
+        setShared("vw.drag", { joker: "blueprint", copied: true });
+      }
+      this.end = { x: this.p.from?.x ?? this.pt.x, y: this.p.from?.y ?? 4, copied: Boolean(target) };
+      cx.notify();
+      cx.timer.after(220, () => closeOverlay(id));
+      return;
+    }
+    const zn = this.zone();
     if (zn?.rect && layTab(this.p.tab, { cols: zn.cols })) {
       this.end = { x: zn.rect.x + 10 * zoom(), y: zn.rect.y + 6 * zoom(), gone: true };
     } else this.end = { x: this.p.from?.x ?? this.pt.x, y: this.p.from?.y ?? 0 };
@@ -55,7 +95,148 @@ export default class Drag {
     cx.timer.after(this.end.gone ? 190 : 240, () => closeOverlay(id));
   }
 
+  renderBlueprint() {
+    const j = this.p.joker ?? {};
+    const target = this.end ? null : this.blueprintTarget();
+    const grab = this.p.grab ?? { dx: scaled(BP_W / 2), dy: scaled(BP_H / 2) };
+    const at = this.end ?? { x: this.pt.x - grab.dx, y: this.pt.y - grab.dy };
+    const shX = this.end ? 2 : Math.max(-2, Math.min(16, Math.round(7 - this.vel.x * 0.45)));
+    const shY = this.end ? 3 : Math.max(5, Math.min(16, Math.round(9 - this.vel.y * 0.25)));
+    const v = viewport();
+    const winW = v ? unzoom(v.width) : 1400;
+
+    const card = div()
+      .id("vw-bp-drag-card")
+      .absolute()
+      .left(unzoom(at.x))
+      .top(unzoom(at.y))
+      .w(BP_W)
+      .h(BP_H + 10)
+      .spring("left", { response: this.end ? 200 : 58, damping: this.end ? 0.66 : 0.76 })
+      .spring("top", { response: this.end ? 200 : 58, damping: this.end ? 0.66 : 0.76 })
+      .child(
+        div()
+          .id("vw-bp-drag-shadow")
+          .absolute()
+          .top(shY)
+          .left(shX)
+          .w(BP_W)
+          .h(BP_H)
+          .rounded(6)
+          .bg(C.shadow)
+          .spring("left", { response: 140, damping: 0.75 })
+          .spring("top", { response: 140, damping: 0.75 }),
+      )
+      .child(image(j.img).absolute().top(0).left(0).w(BP_W).h(BP_H))
+      // Classic Balatro right-arrow badge when Blueprint locks onto a card to copy!
+      .when(Boolean(target), (el) =>
+        el.child(
+          div()
+            .absolute()
+            .top(34)
+            .right(-14)
+            .px(5)
+            .py(2)
+            .rounded(5)
+            .bg(C.yellow)
+            .border(1)
+            .border_color(C.ink)
+            .font_weight(700)
+            .text_size(12)
+            .text_color(C.ink)
+            .child("→"),
+        ),
+      );
+
+    const pillW = 240;
+    const pillX = target ? Math.max(10, Math.min(winW - pillW - 10, Math.round(target.x + target.fullW / 2 - pillW / 2))) : 0;
+
+    return div()
+      .id("vw-drag")
+      .relative()
+      .size_full()
+      .font_family(PX)
+      .text_size(11)
+      .line_height("13px")
+      .on_window_mouse_move((e, cx) => {
+        if (this.end) return;
+        const prev = this.pt;
+        this.pt = e.position;
+        this.vel = {
+          x: this.vel.x * 0.55 + (e.position.x - prev.x) * 0.45,
+          y: this.vel.y * 0.55 + (e.position.y - prev.y) * 0.45,
+        };
+        if (e.pressed_button !== "left") return this.finish(cx);
+        cx.notify();
+      })
+      .on_window_mouse_up("left", (e, cx) => {
+        if (!this.end && e.position) this.pt = e.position;
+        this.finish(cx);
+      })
+      // Highlight the card Blueprint will copy with a cobalt + yellow Balatro frame!
+      .when(Boolean(target), (el) =>
+        el
+          .child(
+            div()
+              .id("vw-bp-target")
+              .absolute()
+              .left(target.x - 3)
+              .top(0)
+              .w(target.fullW + 6)
+              .h(target.h + 6)
+              .rounded_b(11)
+              .border(3)
+              .border_color(C.yellow)
+              .bg("#1f44d642")
+              .loop("opacity", { from: 0.78, to: 1, period: 750 }),
+          )
+          .child(
+            v_flex()
+              .id("vw-bp-banner")
+              .absolute()
+              .left(pillX)
+              .top(HAND_H + 8)
+              .w(pillW)
+              .items_center()
+              .gap(2)
+              .px(10)
+              .py(7)
+              .rounded(8)
+              .bg(C.cobalt)
+              .border(2)
+              .border_color(C.yellow)
+              .child(signText(`COPY → ${String(target.agentName ?? "AGENT").toUpperCase()}`, 14, { color: C.yellow, shadow: C.ink }))
+              .child(
+                div()
+                  .max_w(pillW - 20)
+                  .truncate()
+                  .text_color(C.cream)
+                  .child(`Release to deal a new ${target.agentName} in ${target.spaceName}`),
+              ),
+          ),
+      )
+      .child(card)
+      .when(!target && !this.end, (el) =>
+        el.child(
+          div()
+            .absolute()
+            .left(Math.max(8, unzoom(at.x) - 48))
+            .top(unzoom(at.y) + BP_H + 12)
+            .px(8)
+            .py(4)
+            .rounded(5)
+            .bg(C.ink)
+            .border(1)
+            .border_color(C.cobalt)
+            .text_color(C.cream)
+            .whitespace_nowrap()
+            .child("Drag next to a card to copy that agent"),
+        ),
+      );
+  }
+
   render(_cx) {
+    if (this.p.kind === "blueprint") return this.renderBlueprint();
     const c = this.p.card ?? {};
     const w = c.w ?? 112;
     const inner = w - 10;
@@ -66,26 +247,43 @@ export default class Drag {
     const r = zn?.rect;
     const note = zn?.tight ? "No room just here: try beside another card" : zn?.full ? "The table is full (six cards)" : zn?.alone ? "Already showing. Drag another card down to lay it beside this one." : null;
 
+    // Velocity-reactive drop shadow: sweeping the card right swings its shadow slightly left,
+    // giving the held card real Balatro-style physical weight in the air.
+    const shX = this.end ? 2 : Math.max(-2, Math.min(16, Math.round(7 - this.vel.x * 0.45)));
+    const shY = this.end ? 3 : Math.max(5, Math.min(16, Math.round(9 - this.vel.y * 0.25)));
+
     const card = div()
       .id("vw-drag-card")
       .absolute()
       .left(unzoom(at.x))
       .top(unzoom(at.y))
       .w(w)
-      .h(CARD_H + 7)
-      // It trails the pointer a little, and flies when let go.
-      .spring("left", { response: this.end ? 230 : 70, damping: this.end ? 0.72 : 1 })
-      .spring("top", { response: this.end ? 230 : 70, damping: this.end ? 0.72 : 1 })
-      .when(Boolean(this.end?.gone), (el) => el.opacity(0).transition("opacity", { duration: 170, easing: "ease-in" }))
-      // Lifted: its shadow falls further away.
-      .child(div().absolute().top(7).left(6).right(-6).bottom(0).rounded(8).bg(C.shadow))
+      .h(CARD_H + 10)
+      // Snappy under-damped follow while dragging; brisk card-slap spring when dropped or snapped home.
+      .spring("left", { response: this.end ? (this.end.gone ? 175 : 220) : 60, damping: this.end ? (this.end.gone ? 0.62 : 0.68) : 0.78 })
+      .spring("top", { response: this.end ? (this.end.gone ? 175 : 220) : 60, damping: this.end ? (this.end.gone ? 0.62 : 0.68) : 0.78 })
+      .when(Boolean(this.end?.gone), (el) => el.opacity(0).transition("opacity", { duration: 165, easing: "ease-in" }))
+      // Lifted: its shadow shifts dynamically as you move the card through the air.
+      .child(
+        div()
+          .id("vw-drag-shadow")
+          .absolute()
+          .top(shY)
+          .left(shX)
+          .w(w)
+          .h(CARD_H)
+          .rounded(8)
+          .bg(C.shadow)
+          .spring("left", { response: 140, damping: 0.75 })
+          .spring("top", { response: 140, damping: 0.75 }),
+      )
       .child(
         v_flex()
           .absolute()
           .top(0)
           .left(0)
           .right(0)
-          .bottom(7)
+          .bottom(10)
           .rounded(8)
           .bg(C.yellow)
           .border(1)
@@ -136,7 +334,12 @@ export default class Drag {
         .line_height("13px")
         .on_window_mouse_move((e, cx) => {
           if (this.end) return;
+          const prev = this.pt;
           this.pt = e.position;
+          this.vel = {
+            x: this.vel.x * 0.55 + (e.position.x - prev.x) * 0.45,
+            y: this.vel.y * 0.55 + (e.position.y - prev.y) * 0.45,
+          };
           // Let go outside the window: no release reaches us.
           if (e.pressed_button !== "left") return this.finish(cx);
           cx.notify();
@@ -145,10 +348,11 @@ export default class Drag {
           if (!this.end && e.position) this.pt = e.position;
           this.finish(cx);
         })
-        // The place it would take: the table's own dashed outline, in sign yellow.
+        // The place it would take: the table's own dashed outline, in sign yellow, breathing gently.
         .when(Boolean(r), (el) =>
           el.child(
             div()
+              .id("vw-drag-zone")
               .absolute()
               .left(unzoom(r.x))
               .top(unzoom(r.y))
@@ -159,6 +363,7 @@ export default class Drag {
               .border_dashed()
               .border_color(C.yellow)
               .bg("#ffd21f38")
+              .loop("opacity", { from: 0.72, to: 1, period: 900 })
               .flex()
               // Its sign sits at the top, clear of the card in your hand.
               .items_start()

@@ -55,10 +55,14 @@ export const ICON = {
   net: `${A}/icons/folder-net.svg`,
   dos: `${A}/icons/dos.svg`,
   pc: `${A}/icons/pc.svg`,
-  chip: `${A}/img/chip.png`,
-  chipFlip: `${A}/img/chip-flip.png`,
+  chip: `${A}/img/sprites/chip-jimbo.png`,
+  chipFlip: `${A}/img/sprites/chip-jimbo-flip.png`,
   banner: `${A}/img/banner.png`,
   burst: `${A}/icons/burst.svg`,
+  bell: `${A}/img/sprites/prop-concierge-bell.png`,
+  bellReel: `${A}/img/sprites/reel-prop-bell.png`,
+  hotelKey: `${A}/img/sprites/prop-hotel-key.png`,
+  vipTicket: `${A}/img/sprites/prop-vip-ticket.png`,
 };
 
 export const GLYPH = {
@@ -496,9 +500,48 @@ const REELS = {
   omp: 16, gemini: 16, opencode: 16, cursor: 24, copilot: 24, grok: 16, amp: 18,
   goose: 20, deepseek: 24, kimi: 24, kiro: 20, qoder: 16, crush: 16, ollama: 20,
 };
-/** The chip's flip (img/chip-flip.png): its frames, how high it hops and how far under it its shadow lies (px, both
- *  drawn into the frames), and how often it plays, in frames. */
-export const CHIP_FLIP = { n: 11, hop: 5, shadow: 4, every: 190 };
+/** Fallback launch argv by brand key when knownAgents() has not reported a command yet. */
+export const AGENT_ARGV = {
+  claude: ["claude"], codex: ["codex"], pi: ["pi"], omp: ["omp"],
+  gravy: ["agy"], hermy: ["hermes"], gemini: ["gemini"], opencode: ["opencode"],
+  cursor: ["cursor-agent"], copilot: ["copilot"], grok: ["grok"], amp: ["amp"],
+  goose: ["goose"], deepseek: ["deepseek"], kimi: ["kimi"], kiro: ["kiro"],
+  qoder: ["qoder"], crush: ["crush"], ollama: ["ollama"],
+};
+
+/** The chip's flip (img/sprites/chip-jimbo-flip.png): Jimbo looks up, laughs, then the chip flips
+ *  over revealing PLAZA 25 and lands with a rim glint. */
+export const CHIP_FLIP = { n: 26, hop: 7, shadow: 4, every: 115 };
+
+/** Animated Balatro Jokers for the hand rail (img/sprites/reel-joker-*.png, 63x84 design px @ 2x —
+ *  exact Balatro 71:95 proportions, matching the 84px height of a working card in the hand). */
+export const JOKER_SIZE = { w: 63, h: 84 };
+export const JOKERS = [
+  { key: "blueprint", name: "Blueprint", pop: "COPY →", popBg: C.cobalt, popFg: "#ffffff", blurb: "Drag next to any card to copy & open that exact agent", img: `${A}/img/sprites/joker-blueprint.png`, reel: `${A}/img/sprites/reel-joker-blueprint.png`, n: 16 },
+  { key: "brainstorm", name: "Brainstorm", pop: "← COPY", popBg: C.tomato, popFg: "#ffffff", blurb: "Copies ability of leftmost Joker", img: `${A}/img/sprites/joker-brainstorm.png`, reel: `${A}/img/sprites/reel-joker-brainstorm.png`, n: 16 },
+  { key: "gros-michel", name: "Gros Michel", pop: "+15 MULT", popBg: C.yellow, popFg: C.ink, blurb: "+15 Mult · Safe! (Never goes extinct here)", img: `${A}/img/sprites/joker-gros-michel.png`, reel: `${A}/img/sprites/reel-joker-gros-michel.png`, n: 16 },
+  { key: "baron", name: "Baron", pop: "×1.5 MULT", popBg: C.red, popFg: "#ffffff", blurb: "×1.5 Mult for each working agent in hand", img: `${A}/img/sprites/joker-baron.png`, reel: `${A}/img/sprites/reel-joker-baron.png`, n: 16 },
+  { key: "hanging-chad", name: "Hanging Chad", pop: "RETRIGGER!", popBg: C.teal, popFg: "#ffffff", blurb: "Retriggers first played card 2 extra times", img: `${A}/img/sprites/joker-hanging-chad.png`, reel: `${A}/img/sprites/reel-joker-hanging-chad.png`, n: 16 },
+  { key: "jimbo", name: "Joker", pop: "+4 MULT", popBg: C.need, popFg: "#ffffff", blurb: "+4 Mult · Welcome to Vapor Plaza", img: `${A}/img/sprites/joker-jimbo.png`, reel: `${A}/img/sprites/reel-joker-jimbo.png`, n: 16 },
+];
+
+/** Pixel-art casino deck backs for spaces in the hand. */
+export const DECK_BACKS = [
+  { key: "cobalt", name: "Plaza Cobalt", img: `${A}/img/sprites/deck-cobalt.png` },
+  { key: "velvet", name: "Casino Velvet", img: `${A}/img/sprites/deck-velvet.png` },
+  { key: "pool", name: "Pool Room", img: `${A}/img/sprites/deck-pool.png` },
+  { key: "sunset", name: "Sunset VIP", img: `${A}/img/sprites/deck-sunset.png` },
+];
+
+/** Picks a space's deck back artwork by preference ("auto" cycles by space index). */
+export function deckBackOf(space) {
+  const mode = pref("deckBack");
+  if (mode && mode !== "auto") {
+    const pick = DECK_BACKS.find((d) => d.key === mode);
+    if (pick) return pick;
+  }
+  return DECK_BACKS[Math.max(0, (space?.index ?? 1) - 1) % DECK_BACKS.length];
+}
 
 export function brandOf(program, app = null) {
   let key = "generic";
@@ -629,7 +672,7 @@ export function shortcut(action) {
 //   badge   the Dock icon counts the agents that need you
 //   motion  moving pictures: a working card's picture, and the chip's flip
 
-export const PREF_DEFAULTS = { kana: true, usage: true, flash: true, badge: true, motion: true };
+export const PREF_DEFAULTS = { kana: true, usage: true, flash: true, badge: true, motion: true, jokers: true, deckBack: "auto" };
 
 export function pref(name) {
   return { ...PREF_DEFAULTS, ...(shared("vw.prefs") ?? {}) }[name];

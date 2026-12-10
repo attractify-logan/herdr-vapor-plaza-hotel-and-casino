@@ -13,6 +13,7 @@ import { div, image } from "gpui-kit";
 import { h_flex, v_flex } from "gpui-base";
 import { props, closeOverlay, openOverlay, run, agents, shared, setShared } from "herdr";
 import { C, UI, PX, GLYPH, ICON, HAND_H, bevel, capButton, caption, programIcon, viewport, scaled, pref } from "./kit.js";
+import Reel, { FRAME_MS } from "./reel.js";
 
 const SECONDS = 8;
 const W = 330;
@@ -58,6 +59,16 @@ export default class Notice {
       closeOverlay(p.overlay);
       return;
     }
+    this.entered = false;
+    this.bell = cx.new(Reel, { sheet: ICON.bellReel, n: 8, w: 30, h: 30 });
+    cx.timer.after(16, (cx) => {
+      this.entered = true;
+      cx.notify();
+    });
+    cx.timer.every(FRAME_MS, (cx) => {
+      if (!pref("motion")) return;
+      cx.notify(this.bell);
+    });
     cx.timer.after(p.timeout ?? SECONDS * 1000, () => this.dismiss());
   }
 
@@ -81,13 +92,14 @@ export default class Notice {
       if (go) run(p.action.name, p.action.args ?? {});
       this.dismiss();
     };
+    const bellIcon = pref("motion") ? this.bell : image(ICON.bell).flex_none().w(30).h(30);
     const body = h_flex()
       .flex_1()
       .min_h(0)
       .px(10)
       .gap(10)
       .items_center()
-      .child(agent ? programIcon(agent.program, 26) : p.icon ? image(p.icon).flex_none().w(26).h(26) : image(ICON.chip).flex_none().w(28).h(28))
+      .child(agent ? programIcon(agent.program, 26) : p.icon ? image(p.icon).flex_none().w(26).h(26) : bellIcon)
       .child(
         v_flex()
           .flex_1()
@@ -104,6 +116,11 @@ export default class Notice {
       .child(body);
     return div()
       .id("vw-notice")
+      .relative()
+      .left(this.entered ? 0 : 34)
+      .opacity(this.entered ? 1 : 0)
+      .spring("left", { response: 230, damping: 0.62 })
+      .transition("opacity", { duration: 140, easing: "ease-out" })
       .flex()
       .flex_col()
       .size_full()

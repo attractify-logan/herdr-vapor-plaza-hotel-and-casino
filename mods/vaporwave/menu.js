@@ -29,9 +29,14 @@ export default class Menu {
     this.at = -1;
     this.sub = null; // { id, index }
     this.gone = false;
+    this.entered = false;
     this.openedAt = Date.now();
     this.focus = cx.focus_handle();
     this.focus.focus();
+    cx.timer.after(16, (cx) => {
+      this.entered = true;
+      cx.notify();
+    });
     // Every open submenu and its parents, so closing one closes what hangs off it.
     // A top menu starts the list over (menus closed by a click outside leave stale ids).
     const p = props() ?? {};
@@ -285,6 +290,11 @@ export default class Menu {
       : list;
     return div()
       .id("vw-menu")
+      .relative()
+      .top(this.entered ? 0 : -6)
+      .opacity(this.entered ? 1 : 0.25)
+      .spring("top", { response: 165, damping: 0.7 })
+      .transition("opacity", { duration: 90, easing: "ease-out" })
       .key_context("VaporwaveMenu")
       .on_action("vaporwave_menu_escape", () => this.closeAll())
       .track_focus(this.focus)

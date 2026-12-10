@@ -10,7 +10,7 @@
 import { div, image } from "gpui-kit";
 import { h_flex, v_flex, InputState, Input } from "gpui-base";
 import { props, closeOverlay, run, spaces, agents, updates } from "herdr";
-import { A, C, UI, ICON, GLYPH, bevel, button, capButton, caption, etch, signText, tabLabel, perform, pref } from "./kit.js";
+import { A, C, UI, ICON, GLYPH, JOKERS, bevel, button, capButton, caption, etch, signText, tabLabel, perform, pref } from "./kit.js";
 
 const plural = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
 
@@ -18,6 +18,11 @@ export default class Sheet {
   init(_p, cx) {
     this.focus = cx.focus_handle();
     this.focus.focus();
+    this.entered = false;
+    cx.timer.after(16, (cx) => {
+      this.entered = true;
+      cx.notify();
+    });
     const p = props() ?? {};
     if (p.kind !== "rename") return;
     const s = spaces().find((x) => (p.what === "space" ? x.id === p.id : x.tabs.some((t) => t.id === p.id)));
@@ -93,6 +98,11 @@ export default class Sheet {
       .child(div().flex().flex_col().flex_1().min_h(0).child(body));
     return div()
       .id("vw-sheet")
+      .relative()
+      .top(this.entered ? 0 : -10)
+      .opacity(this.entered ? 1 : 0.25)
+      .spring("top", { response: 200, damping: 0.66 })
+      .transition("opacity", { duration: 110, easing: "ease-out" })
       .track_focus(this.focus)
       .on_key_down((e, cx) => {
         if (e.key === "enter") ok?.();
@@ -148,6 +158,7 @@ export default class Sheet {
     const u = updates();
     const ok = () => this.close();
     const line = (text, dim = false) => div().text_color(dim ? C.inkDim : C.ink).child(text);
+    const jimbo = JOKERS.find((j) => j.key === "jimbo");
     const body = v_flex()
       .flex_1()
       .p(14)
@@ -156,7 +167,17 @@ export default class Sheet {
         h_flex()
           .gap(14)
           .items_start()
-          .child(bevel("field", image(`${A}/img/wall/felt-thumb.jpg`).w(144).h(90), {}).flex_none())
+          .child(
+            div()
+              .relative()
+              .flex_none()
+              .w(144)
+              .h(98)
+              .child(bevel("field", image(`${A}/img/wall/felt-thumb.jpg`).w(144).h(90), {}).flex_none())
+              .when(Boolean(jimbo), (el) =>
+                el.child(image(jimbo.img).absolute().top(6).right(8).w(62).h(83)),
+              ),
+          )
           .child(
             v_flex()
               .flex_1()

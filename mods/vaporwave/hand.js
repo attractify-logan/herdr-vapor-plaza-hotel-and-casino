@@ -29,7 +29,8 @@ import { h_flex, v_flex } from "gpui-base";
 import { spaces, agents, terminals, panes, machines, focused, run, shared, setShared, openOverlay, nextCommand, knownAgents, layouts, layout, settings, setBadge, window as appWindow } from "herdr";
 import {
   A, C, PX, ICON, GLYPH, STATUS_WORD, HAND_H, zoom, unzoom, scaled, viewport, capButton, statusMark, gauge, signText, suitOf, suitIcon, brandOf, ago, contextLevels,
-  programIcon, tabLabel, leadProgram, agentName, withStatus, openMenu, closeMenus, shortcut, pref, spaceItems, newSpaceItems, perform, openSheet, askCloseTab, CHIP_FLIP,
+  programIcon, tabLabel, leadProgram, agentName, withStatus, openMenu, closeMenus, shortcut, pref, spaceItems, newSpaceItems, perform, openSheet, askCloseTab,
+  CHIP_FLIP, JOKERS, JOKER_SIZE, DECK_BACKS, deckBackOf, AGENT_ARGV,
 } from "./kit.js";
 import { refreshUsage, usageIcons, usageItems, usageList, usageSentence, usedOf, leftOf, topPct, KINDS } from "./usage.js";
 import Reel, { FRAME_MS, tick } from "./reel.js";
@@ -125,6 +126,21 @@ function askKnown(machine) {
     });
 }
 
+/** Resolves the launch argv for an agent card on `machine`, preferring Herdr's knownAgents() entry. */
+function resolveAgentArgv(machine, program, app, brandKey) {
+  if (!brandKey || brandKey === "shell") return null;
+  const list = KNOWN[machine ?? ""]?.list ?? [];
+  const pKey = String(program?.key ?? "").toLowerCase();
+  const pName = String(program?.name ?? "").toLowerCase();
+  const aKey = String(app ?? "").toLowerCase();
+  const hit =
+    list.find((a) => a.key && (a.key.toLowerCase() === pKey || a.key.toLowerCase() === aKey)) ??
+    list.find((a) => pName && String(a.name ?? "").toLowerCase() === pName) ??
+    list.find((a) => brandOf(a).key === brandKey);
+  if (hit?.run?.length) return hit.run;
+  return AGENT_ARGV[brandKey] ?? null;
+}
+
 function clock(d) {
   let h = d.getHours();
   const m = String(d.getMinutes()).padStart(2, "0");
@@ -179,15 +195,31 @@ export default class Hand {
     // The card under the pointer: it comes to the top of the fan and shows its close key.
     // over: every card the pointer is on (they overlap); order: the cards, left to right.
     this.hot = null;
+    this.hotDeck = null;
+    this.hotJoker = null;
+    this.hotChip = false;
+    this.hotSticker = false;
     this.over = new Set();
     this.order = [];
-    // Moving pictures (reel.js): a reel for each working card, by tab, and the chip's flip.
+    this.cardSlots = [];
+    // Card deal-in animation: tabs seen before vs newly dealt tabs that spring in from the top edge.
+    this.seenTabs = null;
+    this.dealing = new Set();
+    // Balatro Joker trigger bounce state: key -> { seq, hop, badge }; offset rotates which Jokers sit first.
+    this.jokerPop = new Map();
+    this.jokerShown = new Set();
+    this.jokerOffset = 0;
+    // Moving pictures (reel.js): a reel for each working card, by tab, the Jimbo chip's flip,
+    // and the animated Balatro Jokers on the rail.
     // want: what the last redraw asked for; shown: the reels it used; gone: ones to let go.
     this.reels = new Map();
     this.want = new Map();
     this.shown = new Set();
     this.gone = [];
     this.chip = cx.new(Reel, { sheet: ICON.chipFlip, n: CHIP_FLIP.n, w: 50, h: 50 + CHIP_FLIP.hop + CHIP_FLIP.shadow, every: CHIP_FLIP.every });
+    this.jokerReels = new Map(
+      JOKERS.map((j, i) => [j.key, cx.new(Reel, { sheet: j.reel, n: j.n, w: JOKER_SIZE.w, h: JOKER_SIZE.h, from: i * 3 })]),
+    );
     cx.timer.every(FRAME_MS, (cx) => this.frame(cx));
     // The cards count minutes, so they are redrawn twice a minute.
     cx.timer.every(30000, (cx) => {
@@ -335,8 +367,29 @@ export default class Hand {
         }
     if (changed) cx.notify();
     for (const r of this.reels.values()) cx.notify(r.e);
-    // The chip turns over once in a while.
+    // Tick visible Balatro Joker reels on the shared clock (only when Moving Pictures is on).
+    if (on) for (const key of this.jokerShown) cx.notify(this.jokerReels.get(key));
+    // Jimbo looks up, laughs, and flips the Plaza chip once in a while.
     if (on && n % CHIP_FLIP.every <= CHIP_FLIP.n) cx.notify(this.chip);
+  }
+
+  /** Trigger a snappy Balatro bounce + mult badge pop on a Joker card. */
+  triggerJoker(key, cx) {
+    const seq = (this.jokerPop.get(key)?.seq ?? 0) + 1;
+    this.jokerPop.set(key, { seq, hop: true, badge: true });
+    cx.notify();
+    cx.timer.after(240, (cx) => {
+      const cur = this.jokerPop.get(key);
+      if (!cur || cur.seq !== seq) return;
+      this.jokerPop.set(key, { ...cur, hop: false });
+      cx.notify();
+    });
+    cx.timer.after(1150, (cx) => {
+      const cur = this.jokerPop.get(key);
+      if (!cur || cur.seq !== seq) return;
+      this.jokerPop.delete(key);
+      cx.notify();
+    });
   }
 
   /** The pointer came onto a card, or left it. Cards overlap and every card under the pointer
@@ -380,6 +433,29 @@ export default class Hand {
     if (!v) return;
     p.dragging = true;
     closeMenus();
+    if (p.blueprint) {
+      const b = p.bounds ?? { x: p.at.x - scaled(JOKER_SIZE.w / 2), y: scaled(4) };
+      openOverlay({
+        mod: "vaporwave",
+        kind: "window",
+        frame: "none",
+        width: unzoom(v.width),
+        height: unzoom(v.height),
+        at: { x: 0, y: 0 },
+        props: {
+          role: "drag",
+          kind: "blueprint",
+          joker: p.joker,
+          slots: this.cardSlots,
+          from: { x: b.x, y: b.y },
+          grab: { dx: p.at.x - b.x, dy: p.at.y - b.y },
+          pt: { x: e.position.x, y: e.position.y },
+        },
+      });
+      setShared("vw.drag", { joker: "blueprint" });
+      cx.notify();
+      return;
+    }
     const b = p.bounds ?? { x: p.at.x - scaled(p.card.w / 2), y: 0 };
     openOverlay({
       mod: "vaporwave",
@@ -408,8 +484,10 @@ export default class Hand {
   /** The card comes back to its place in the hand once it has flown home (or landed). */
   dragEnd(cx) {
     cx.timer.after(230, (cx) => {
+      const wasCopied = Boolean(shared("vw.drag")?.copied);
       setShared("vw.drag", null);
-      cx.notify?.();
+      if (wasCopied) this.triggerJoker("blueprint", cx);
+      else cx.notify?.();
     });
   }
 
@@ -436,6 +514,14 @@ export default class Hand {
       { label: "Pick Up All Cards", detail: "off the table", disabled: !table().tabs.length, act: { table: "clear" } },
       { sep: true },
       { label: "Wallpaper", sub: WALLPAPERS.map(([name, label]) => ({ label, checked: paper.endsWith(`/${name}.jpg`), act: { look: { background: { image: `${A}/img/wall/${name}.jpg`, fit: "cover" } } } })) },
+      {
+        label: "Deck Back",
+        sub: [
+          { label: "Auto by Space", checked: pref("deckBack") === "auto", act: { pref: ["deckBack", "auto"] } },
+          { sep: true },
+          ...DECK_BACKS.map((d) => ({ label: d.name, checked: pref("deckBack") === d.key, act: { pref: ["deckBack", d.key] } })),
+        ],
+      },
       { label: "Terminal Colours", sub: PROFILES.map(([name, label, own]) => ({ label, checked: theme === name, act: profileAct(name, own) })) },
       {
         label: "View",
@@ -446,6 +532,7 @@ export default class Hand {
           { sep: true },
           { label: "Japanese on the Signs", checked: pref("kana"), act: { pref: ["kana", !pref("kana")] } },
           { label: "Moving Pictures", checked: pref("motion"), act: { pref: ["motion", !pref("motion")] } },
+          { label: "Balatro Jokers", checked: pref("jokers"), act: { pref: ["jokers", !pref("jokers")] } },
           { label: "Plaza Points (Plan Limits Left)", checked: pref("usage"), act: { pref: ["usage", !pref("usage")] } },
           { label: "Glow When an Agent Needs You", checked: pref("flash"), act: { pref: ["flash", !pref("flash")] } },
           { label: "Count on the Dock Icon", checked: pref("badge"), act: { pref: ["badge", !pref("badge")] } },
@@ -558,7 +645,8 @@ export default class Hand {
     const inner = w - 10;
     // The picture is as wide as the card; its bottom strip (the wordmark) is what a resting card shows.
     const artH = Math.round((inner * ART.h) / ART.w);
-    const h = Math.max(this.drop(f, t.id), hot ? cover : 0);
+    // Hovering pulls a card down slightly out of the hand like inspecting a real playing card.
+    const h = Math.min(HAND_H - 4, Math.max(this.drop(f, t.id) + (hot ? 6 : 0), hot ? cover + 5 : 0));
     // In the air (being dragged): its place in the hand is an empty outline.
     if (shared("vw.drag")?.tab === t.id)
       return div()
@@ -670,13 +758,14 @@ export default class Hand {
       .text_color(st === "blocked" ? "#c8104f" : st === "done" ? "#0d7f63" : C.inkDim)
       .when(st === "blocked" || st === "done", (el) => el.font_weight(700))
       .child(sub);
+    const sh = hot ? 5 : 3;
     const face = v_flex()
       .id(`card-f-${t.id}`)
       .absolute()
       .top(0)
       .left(0)
       .right(0)
-      .bottom(3)
+      .bottom(sh)
       .rounded_b(8)
       .bg(here ? (hot ? C.yellowHi : C.yellow) : hot ? C.creamHi : C.cream)
       .border(1)
@@ -702,19 +791,24 @@ export default class Hand {
         ),
       );
     const where = `${s.name}${s.machine ? ` on ${s.machine}` : ""}`;
+    const dealing = this.dealing.has(t.id);
     return (
       div()
         .id(`card-${t.id}`)
         .relative()
         .flex_none()
         .w(w)
-        .h(h + 3)
-        // A card drops, and goes back up, on a spring.
-        .spring("height", { response: 340, damping: 0.6 })
+        .h(h + sh)
+        .top(dealing ? -38 : 0)
+        .opacity(dealing ? 0.15 : 1)
+        // Card-like snappy springs: dealt down from the top edge, and popping down on status or hover.
+        .spring("height", { response: 250, damping: 0.56 })
+        .spring("top", { response: 260, damping: 0.56 })
+        .transition("opacity", { duration: 150, easing: "ease-out" })
         .child(
           glow
             ? div().absolute().top(0).left(-3).right(-3).bottom(0).rounded_b(11).bg(C.need).loop("opacity", { from: 0.3, to: 1, period: 1200 })
-            : div().absolute().top(3).left(0).right(0).bottom(0).rounded_b(8).bg(C.shadow),
+            : div().absolute().top(sh).left(hot ? 1 : 0).right(hot ? -1 : 0).bottom(0).rounded_b(8).bg(C.shadow),
         )
         .child(face)
         // Under the pointer: a key that closes the tab, on the picture's corner.
@@ -758,11 +852,16 @@ export default class Hand {
     );
   }
 
-  /** A space's deck: its suit and name on a card back. Click to go there; its menu holds every tab. */
+  /** A space's deck: its suit and name on a pixel-art casino card back. Click to go there; its menu holds every tab. */
   deck(s, w, folded, away) {
     const suit = suitOf(s);
     const ink = s.active ? C.yellow : C.cream;
     const tabs = s.tabs.length;
+    const hot = this.hotDeck === s.id;
+    const back = deckBackOf(s);
+    const h = 50 + (s.active ? 4 : 0) + (hot ? 5 : 0);
+    const sh = hot ? 5 : 3;
+    const peek = folded || away > 0 || tabs > 1;
     const menu = (e) => {
       closeMenus();
       openMenu(spaceItems(s), e.bounds ? { below: e.bounds } : { x: e.position.x, y: e.position.y }, { owner: `deck-${s.id}` });
@@ -772,10 +871,24 @@ export default class Hand {
       .relative()
       .flex_none()
       .w(w)
-      .h(50 + 3)
-      .child(div().absolute().top(3).left(0).right(0).bottom(0).rounded_b(8).bg(C.shadow))
-      // A second card back peeks out below: a deck, not a card.
-      .when(folded || away > 0, (el) => el.child(div().absolute().top(0).left(3).right(3).bottom(0).rounded_b(8).bg(C.cobaltLo).border(1).border_color(C.ink)))
+      .h(h + sh)
+      .spring("height", { response: 230, damping: 0.56 })
+      .child(div().absolute().top(sh).left(0).right(0).bottom(0).rounded_b(8).bg(C.shadow))
+      // A second card back peeks out below and shifts on hover: a real deck stack.
+      .when(peek, (el) =>
+        el.child(
+          div()
+            .absolute()
+            .top(0)
+            .left(hot ? 2 : 3)
+            .right(hot ? 2 : 3)
+            .bottom(hot ? 1 : 0)
+            .rounded_b(8)
+            .bg(C.cobaltLo)
+            .border(1)
+            .border_color(C.ink),
+        ),
+      )
       .child(
         v_flex()
           .id(`deck-f-${s.id}`)
@@ -783,16 +896,27 @@ export default class Hand {
           .top(0)
           .left(0)
           .right(0)
-          .bottom(3)
+          .bottom(sh)
           .rounded_b(8)
+          .overflow_hidden()
           .bg(C.cobalt)
           .border(1)
           .border_color(C.ink)
-          .hover((x) => x.bg("#2c55f0"))
-          .child(div().absolute().top(0).left(3).right(3).bottom(3).rounded_b(5).border_l(1).border_r(1).border_b(1).border_color(s.active ? C.yellow : "#f6eed970"))
+          // Pixel-art casino card back centered vertically so the ornate medallion always shows.
+          .child(
+            (() => {
+              const imgH = Math.round(((w + 4) * 285) / 213);
+              const imgTop = Math.round((h - imgH) / 2);
+              return image(back.img).absolute().top(imgTop).left(-2).w(w + 4).h(imgH).opacity(hot ? 0.96 : 0.88);
+            })(),
+          )
+          // Subtle dark velvet scrim so the suit count and space name stay crisp on every deck pattern.
+          .child(div().absolute().top(0).left(0).right(0).bottom(0).bg(hot ? "#1b163858" : "#1b163878"))
+          .child(div().absolute().top(0).left(3).right(3).bottom(3).rounded_b(5).border_l(1).border_r(1).border_b(1).border_color(s.active ? C.yellow : "#f6eed988"))
           .child(div().flex_1())
           .child(
             h_flex()
+              .relative()
               .flex_none()
               .justify_center()
               .items_center()
@@ -800,9 +924,15 @@ export default class Hand {
               .child(suitIcon(suit, 11, ink))
               .child(div().font_weight(700).text_color(ink).child(String(tabs))),
           )
-          .child(div().flex_none().h(15).px(6).truncate().text_center().text_color(ink).when(s.active, (el) => el.font_weight(700)).child(s.name))
+          .child(div().relative().flex_none().h(15).px(6).truncate().text_center().text_color(ink).when(s.active, (el) => el.font_weight(700)).child(s.name))
           .child(div().h(5)),
       )
+      .on_hover((hovered, cx) => {
+        const next = hovered ? s.id : this.hotDeck === s.id ? null : this.hotDeck;
+        if (next === this.hotDeck) return;
+        this.hotDeck = next;
+        cx.notify();
+      })
       .tooltip(`${s.name}${s.machine ? ` on ${s.machine}` : ""} · ${tabs} tab${tabs === 1 ? "" : "s"}${away ? ` · ${away} put away` : ""}${s.active ? "" : " · click to go there"}`)
       .on_mouse_down("left", (e, cx) => {
         cx.stop_propagation();
@@ -812,6 +942,129 @@ export default class Hand {
       .on_mouse_down("right", (e, cx) => {
         cx.stop_propagation();
         menu(e);
+      });
+  }
+
+  /** One animated Balatro Joker card on the hand rail: hovers down on a spring, clicks to trigger.
+   *  Blueprint can also be dragged next to any tab card to clone & launch that exact agent. */
+  jokerCard(j, busyCount, tableCount) {
+    const hot = this.hotJoker === j.key;
+    const pop = this.jokerPop.get(j.key);
+    const isBlueprint = j.key === "blueprint";
+    // Blueprint in the air: leave a dashed cobalt slot in the Joker tray.
+    if (isBlueprint && shared("vw.drag")?.joker === "blueprint") {
+      return div()
+        .id(`joker-${j.key}`)
+        .relative()
+        .flex_none()
+        .w(JOKER_SIZE.w)
+        .h(HAND_H - 2)
+        .child(
+          div()
+            .absolute()
+            .top(4)
+            .left(0)
+            .w(JOKER_SIZE.w)
+            .h(JOKER_SIZE.h)
+            .rounded(6)
+            .border(2)
+            .border_dashed()
+            .border_color("#8fd8ffcc")
+            .bg("#1f44d644"),
+        );
+    }
+    const moving = pref("motion");
+    const reel = moving ? this.jokerReels.get(j.key) : null;
+    if (reel) this.jokerShown.add(j.key);
+    const y = pop?.hop ? 11 : hot ? 8 : 4;
+    const sh = pop?.hop ? 5 : hot ? 4 : 3;
+    const liveNote =
+      j.key === "baron"
+        ? ` (${busyCount} working)`
+        : j.key === "hanging-chad"
+          ? ` (${tableCount} on table)`
+          : "";
+    return div()
+      .id(`joker-${j.key}`)
+      .relative()
+      .flex_none()
+      .w(JOKER_SIZE.w)
+      .h(HAND_H - 2)
+      .cursor_pointer()
+      .child(
+        div()
+          .id(`joker-card-${j.key}`)
+          .absolute()
+          .top(y)
+          .left(0)
+          .w(JOKER_SIZE.w)
+          .h(JOKER_SIZE.h + sh)
+          .spring("top", { response: 185, damping: 0.5 })
+          // Hard card drop shadow that separates as the Joker pops forward.
+          .child(div().absolute().top(sh).left(hot || pop?.hop ? 2 : 0).right(hot || pop?.hop ? -2 : 0).bottom(0).rounded(5).bg(C.shadow))
+          .child(
+            div()
+              .absolute()
+              .top(0)
+              .left(0)
+              .w(JOKER_SIZE.w)
+              .h(JOKER_SIZE.h)
+              .child(reel ?? image(j.img).w(JOKER_SIZE.w).h(JOKER_SIZE.h)),
+          ),
+      )
+      // Balatro trigger pill ("+15 MULT", "COPY →", "RETRIGGER!") popping over the card's foot.
+      .when(Boolean(pop?.badge), (el) =>
+        el.child(
+          div()
+            .id(`joker-pop-${j.key}`)
+            .absolute()
+            .bottom(2)
+            .left(-4)
+            .right(-4)
+            .flex()
+            .justify_center()
+            .child(
+              div()
+                .px(4)
+                .py(1)
+                .rounded(4)
+                .bg(j.popBg)
+                .border(1)
+                .border_color(C.ink)
+                .font_weight(700)
+                .text_size(9)
+                .line_height("10px")
+                .whitespace_nowrap()
+                .text_color(j.popFg)
+                .child(j.pop),
+            ),
+        ),
+      )
+      .on_hover((hovered, cx) => {
+        const next = hovered ? j.key : this.hotJoker === j.key ? null : this.hotJoker;
+        if (next === this.hotJoker) return;
+        this.hotJoker = next;
+        cx.notify();
+      })
+      .tooltip(`${j.name} — ${j.blurb}${liveNote} · click to trigger · right-click to cycle`)
+      .on_mouse_down("left", (e, cx) => {
+        cx.stop_propagation();
+        if (isBlueprint) {
+          this.press = {
+            blueprint: true,
+            joker: j,
+            at: { x: e.position.x, y: e.position.y },
+            bounds: e.bounds ?? null,
+            go: () => this.triggerJoker(j.key, cx),
+          };
+          return;
+        }
+        this.triggerJoker(j.key, cx);
+      })
+      .on_mouse_down("right", (_e, cx) => {
+        cx.stop_propagation();
+        this.jokerOffset = (this.jokerOffset + 1) % JOKERS.length;
+        cx.notify();
       });
   }
 
@@ -841,15 +1094,18 @@ export default class Hand {
 
   /** The sale sticker: how many agents need you. Click to go to the one that has waited longest. */
   sticker(n, word, color, ink, act, tip) {
+    const hot = this.hotSticker;
     return div()
       .id(`hand-sticker-${word}`)
       .relative()
       .flex_none()
       .w(66)
-      .h(68)
+      .h(72)
+      .top(hot ? 4 : 0)
       .mt(3)
+      .spring("top", { response: 200, damping: 0.52 })
       .cursor_pointer()
-      .child(svg(ICON.burst).absolute().top(3).left(1).w(64).h(64).text_color(C.shadow))
+      .child(svg(ICON.burst).absolute().top(hot ? 5 : 3).left(1).w(64).h(64).text_color(C.shadow))
       .child(svg(ICON.burst).absolute().top(0).left(0).w(64).h(64).text_color(color))
       .child(
         v_flex()
@@ -863,6 +1119,11 @@ export default class Hand {
           .child(signText(String(n), 21, { color: ink === C.ink ? C.ink : C.yellow, shadow: ink === C.ink ? "#ffffff80" : C.ink }))
           .children(word.split(" ").map((x) => div().font_weight(700).line_height("10px").text_color(ink).child(x))),
       )
+      .on_hover((hovered, cx) => {
+        if (hovered === this.hotSticker) return;
+        this.hotSticker = hovered;
+        cx.notify();
+      })
       .tooltip(tip)
       .on_mouse_down("left", (_e, cx) => {
         cx.stop_propagation();
@@ -1001,7 +1262,7 @@ export default class Hand {
     return { el, w, tight: Boolean(tight) };
   }
 
-  render(_cx) {
+  render(cx) {
     // "Check Now" in the usage menu sets a stamp; the hand is the one that asks.
     const ask = shared("vw.usage.ask") ?? 0;
     if (ask !== this.asked) {
@@ -1009,14 +1270,34 @@ export default class Hand {
       refreshUsage(true);
     }
     const all = spaces();
+    // Detect newly dealt tabs so they spring down into the hand like dealt cards.
+    const liveIds = all.flatMap((s) => s.tabs.map((t) => t.id));
+    if (this.seenTabs === null) {
+      if (liveIds.length) this.seenTabs = new Set(liveIds);
+    } else {
+      const fresh = liveIds.filter((id) => !this.seenTabs.has(id));
+      if (fresh.length) {
+        for (const id of fresh) {
+          this.seenTabs.add(id);
+          this.dealing.add(id);
+        }
+        cx.timer.after(20, (cx) => {
+          for (const id of fresh) this.dealing.delete(id);
+          cx.notify();
+        });
+      }
+      for (const id of [...this.seenTabs]) if (!liveIds.includes(id)) this.seenTabs.delete(id);
+    }
     this.T = this.syncTable(all);
     this.want = new Map();
     this.shown = new Set();
+    this.jokerShown = new Set();
     const ags = agents();
     const listed = new Map(ags.map((a) => [a.address, a]));
     const terms = ags.length ? terminals() ?? [] : [];
     const ctx = contextLevels();
     const active = all.find((s) => s.active);
+    for (const s of all) askKnown(s.machine ?? null);
     askKnown(active?.machine ?? null);
     const menuOpen = shared("vw.menu")?.owner === "start" && Boolean(shared("vw.menu")?.id);
     const still = menuOpen || !pref("motion");
@@ -1185,24 +1466,48 @@ export default class Hand {
     });
     if (!active && !all.length) items.push({ plus: true, w: PLUS_W + CARD.gap, h: 46 });
     const fan = [];
+    const cardSlots = [];
+    const allPanes = panes();
     let at = 0;
     const placed = items.map((it, i) => {
       at += it.lead ?? 0;
-      const x = at;
-      at += it.w;
       const prev = items[i - 1];
       const next = items[i + 1];
+      // Parting the fan: when hovering an overlapped card, gently nudge the next piece right.
+      const parted = prev?.c && prev.w < FULL && this.hot === prev.c.t.id ? Math.min(18, FULL - prev.w) : 0;
+      const x = at + parted;
+      at += it.w;
       // Lying over the card before it: a thin shadow falls on that card.
       const lap = prev?.c && prev.w < FULL ? Math.min(prev.h, it.h) : 0;
       if (it.deck) return { key: `deck-${it.deck.s.id}`, x, lap, el: this.deck(it.deck.s, it.w - CARD.gap, folded.has(it.deck.s.id), it.deck.away) };
       if (it.plus) return { key: "plus", x, lap, el: this.plus() };
       const id = it.c.t.id;
       fan.push(id);
+      const b = brandOf(it.c.f.program, it.c.f.app);
+      const paneCwd = allPanes.find((p) => p.tab === id && p.cwd)?.cwd ?? it.g.s.folder ?? null;
+      const agentLabel = b.key === "shell" ? "shell" : it.c.f.program?.name ?? it.c.f.app ?? b.key;
+      // Hand layout starts at left = 10 (pl) + 62 (chip) + 8 (gap) = 80 design px.
+      cardSlots.push({
+        tab: id,
+        space: it.g.s.id,
+        spaceName: it.g.s.name,
+        machine: it.g.s.machine ?? null,
+        folder: paneCwd,
+        label: tabLabel(it.g.s.id, it.c.t),
+        agentName: agentLabel,
+        brandKey: b.key,
+        argv: resolveAgentArgv(it.g.s.machine ?? null, it.c.f.program, it.c.f.app, b.key),
+        x: 80 + x,
+        w: Math.min(CARD.w, it.w),
+        fullW: CARD.w,
+        h: it.h,
+      });
       // cover: how far the piece lying over this card hangs. Raised, the card hangs as low, to hide it.
       const cover = it.w < FULL && next ? next.h : 0;
       return { key: `card-${id}`, x, lap, hot: this.hot === id, el: this.card(it.g.s, it.c.t, CARD.w, it.c.f, ctx, cover) };
     });
     this.order = fan;
+    this.cardSlots = cardSlots;
     // The card under the pointer is drawn last, so all of it shows.
     placed.sort((p, q) => Number(Boolean(p.hot)) - Number(Boolean(q.hot)));
     const pieces = placed.map((p) =>
@@ -1211,10 +1516,29 @@ export default class Hand {
         .absolute()
         .top(0)
         .left(p.x)
-        .spring("left", { response: 300, damping: 0.86 })
+        .spring("left", { response: 230, damping: 0.68 })
         .when(p.lap > 0, (el) => el.child(div().absolute().top(0).left(-3).w(3).h(p.lap).bg("#00000040")))
         .child(p.el),
     );
+
+    // Animated Balatro Joker tray on the open felt rail: fills spare horizontal space,
+    // gracefully yielding to tabs before anything ever has to overlap or fold.
+    const JOKER_GAP = 6;
+    const slack = pref("jokers") && step === FULL ? room - at - 4 : 0;
+    const jokerCount = slack >= JOKER_SIZE.w + 4 ? Math.min(JOKERS.length, Math.floor((slack + JOKER_GAP) / (JOKER_SIZE.w + JOKER_GAP))) : 0;
+    const busyCount = ags.filter((a) => a.status === "working").length;
+    const jokerList = Array.from({ length: jokerCount }, (_, i) => JOKERS[(this.jokerOffset + i) % JOKERS.length]);
+    const jokerTray =
+      jokerCount > 0
+        ? h_flex()
+            .id("hand-jokers")
+            .flex_none()
+            .h_full()
+            .items_start()
+            .gap(JOKER_GAP)
+            .px(2)
+            .children(jokerList.map((j) => this.jokerCard(j, busyCount, this.T.tabs.length)))
+        : null;
 
     return h_flex()
       .id("vw-hand")
@@ -1240,33 +1564,41 @@ export default class Hand {
           .relative()
           .flex_none()
           .w(62)
-          .h(60)
+          .h(64)
+          .top(this.hotChip && !menuOpen ? -2 : 0)
+          .spring("top", { response: 180, damping: 0.55 })
           .cursor_pointer()
-          // The chip is a reel too: it rests on its first frame and turns over once in a while.
-          // Its shadow is drawn into the reel, so it turns with it. Pressed (the menu is open),
-          // or with moving pictures off, it is the still chip on a plain shadow.
-          .when(still, (el) => el.child(div().absolute().top(9).left(6).w(50).h(50).rounded(25).bg(C.shadow)))
+          // Jimbo looks up, laughs, and flips the Plaza chip once in a while (chip-jimbo-flip.png).
+          // Its shadow is drawn into the reel, so it narrows as it turns. Pressed (the menu is open),
+          // or with moving pictures off, it is the still Jimbo chip on a plain shadow.
+          .when(still, (el) => el.child(div().absolute().top(menuOpen ? 10 : 11).left(6).w(50).h(50).rounded(25).bg(C.shadow)))
           .child(
             still
               ? image(ICON.chip)
                   .absolute()
-                  .top(menuOpen ? 8 : 5)
+                  .top(menuOpen ? 9 : 7)
                   .left(6)
                   .w(50)
                   .h(50)
               : div()
                   .absolute()
-                  .top(5 - CHIP_FLIP.hop)
+                  .top(7 - CHIP_FLIP.hop)
                   .left(6)
                   .child(this.chip),
           )
-          .tooltip(`The menu: new tabs and spaces, wallpaper, colours ${shortcut("vaporwave.start")}`.trim())
+          .on_hover((hovered, cx) => {
+            if (hovered === this.hotChip) return;
+            this.hotChip = hovered;
+            cx.notify();
+          })
+          .tooltip(`Vapor Plaza menu: new tabs and spaces, wallpaper, decks, colours ${shortcut("vaporwave.start")}`.trim())
           .on_mouse_down("left", (e, cx) => {
             cx.stop_propagation();
             this.toggleMenu(e.bounds ?? null);
           }),
       )
       .child(div().relative().flex_1().min_w(0).h_full().overflow_hidden().children(pieces))
+      .when(Boolean(jokerTray), (el) => el.child(jokerTray))
       .child(h_flex().flex_none().h_full().items_start().gap(8).children(right));
   }
 }
