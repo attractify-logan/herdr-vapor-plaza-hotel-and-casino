@@ -525,12 +525,14 @@ export const JOKERS = [
   { key: "jimbo", name: "Joker", pop: "+4 MULT", popBg: C.need, popFg: "#ffffff", blurb: "+4 Mult · Welcome to Vapor Plaza", img: `${A}/img/sprites/joker-jimbo.png`, reel: `${A}/img/sprites/reel-joker-jimbo.png`, n: 16 },
 ];
 
-/** Pixel-art casino deck backs for spaces in the hand. */
+/** Actual Balatro deck backs for spaces in the hand (exact Balatro Wiki designs in Vapor Plaza palette). */
 export const DECK_BACKS = [
-  { key: "cobalt", name: "Plaza Cobalt", img: `${A}/img/sprites/deck-cobalt.png` },
-  { key: "velvet", name: "Casino Velvet", img: `${A}/img/sprites/deck-velvet.png` },
-  { key: "pool", name: "Pool Room", img: `${A}/img/sprites/deck-pool.png` },
-  { key: "sunset", name: "Sunset VIP", img: `${A}/img/sprites/deck-sunset.png` },
+  { key: "blue", name: "Blue Deck", img: `${A}/img/sprites/deck-blue.png` },
+  { key: "red", name: "Red Deck", img: `${A}/img/sprites/deck-red.png` },
+  { key: "checkered", name: "Checkered Deck", img: `${A}/img/sprites/deck-checkered.png` },
+  { key: "green", name: "Green Deck", img: `${A}/img/sprites/deck-green.png` },
+  { key: "nebula", name: "Nebula Deck", img: `${A}/img/sprites/deck-nebula.png` },
+  { key: "plasma", name: "Plasma Deck", img: `${A}/img/sprites/deck-plasma.png` },
 ];
 
 /** Picks a space's deck back artwork by preference ("auto" cycles by space index). */

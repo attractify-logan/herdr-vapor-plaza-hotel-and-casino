@@ -56,9 +56,10 @@ const CARD = { w: 134, gap: 6, strip: 46, floor: 26, open: 84 };
 const POINTS = { name: 74, cell: 36, gap: 5, tight: { name: 28, cell: 32, gap: 3 }, rows: 5 };
 /** A head start for a card's reel, from its tab's id, so two cards of one brand don't move as one. */
 const headStart = (id) => [...String(id)].reduce((n, ch) => (n * 31 + ch.charCodeAt(0)) % 9973, 7) % 60;
-const DECK_MIN = 58;
-/** A deck is as wide as its space's name needs, within reason. */
-const deckW = (s) => Math.max(DECK_MIN, Math.min(108, 22 + Math.round(String(s.name ?? "").length * 6.6)));
+const DECK_W = 74;
+const DECK_MIN = DECK_W;
+/** Every space's deck is the exact same playing-card width, regardless of name length. */
+const deckW = () => DECK_W;
 const PLUS_W = 34;
 const ART = { w: 124, h: 48 };
 const RANK = { blocked: 0, done: 1, working: 2, idle: 3 };
@@ -852,16 +853,18 @@ export default class Hand {
     );
   }
 
-  /** A space's deck: its suit and name on a pixel-art casino card back. Click to go there; its menu holds every tab. */
+  /** A space's deck: uniform playing-card width with an actual Balatro deck back.
+   *  Click to go there; its menu holds every tab. */
   deck(s, w, folded, away) {
     const suit = suitOf(s);
     const ink = s.active ? C.yellow : C.cream;
     const tabs = s.tabs.length;
     const hot = this.hotDeck === s.id;
     const back = deckBackOf(s);
-    const h = 50 + (s.active ? 4 : 0) + (hot ? 5 : 0);
+    const h = 58 + (s.active ? 4 : 0) + (hot ? 5 : 0);
     const sh = hot ? 5 : 3;
     const peek = folded || away > 0 || tabs > 1;
+    const imgH = Math.round((w * 285) / 213);
     const menu = (e) => {
       closeMenus();
       openMenu(spaceItems(s), e.bounds ? { below: e.bounds } : { x: e.position.x, y: e.position.y }, { owner: `deck-${s.id}` });
@@ -884,7 +887,7 @@ export default class Hand {
             .right(hot ? 2 : 3)
             .bottom(hot ? 1 : 0)
             .rounded_b(8)
-            .bg(C.cobaltLo)
+            .bg(C.ink)
             .border(1)
             .border_color(C.ink),
         ),
@@ -899,33 +902,49 @@ export default class Hand {
           .bottom(sh)
           .rounded_b(8)
           .overflow_hidden()
-          .bg(C.cobalt)
+          .bg(C.ink)
           .border(1)
-          .border_color(C.ink)
-          // Pixel-art casino card back centered vertically so the ornate medallion always shows.
-          .child(
-            (() => {
-              const imgH = Math.round(((w + 4) * 285) / 213);
-              const imgTop = Math.round((h - imgH) / 2);
-              return image(back.img).absolute().top(imgTop).left(-2).w(w + 4).h(imgH).opacity(hot ? 0.96 : 0.88);
-            })(),
-          )
-          // Subtle dark velvet scrim so the suit count and space name stay crisp on every deck pattern.
-          .child(div().absolute().top(0).left(0).right(0).bottom(0).bg(hot ? "#1b163858" : "#1b163878"))
-          .child(div().absolute().top(0).left(3).right(3).bottom(3).rounded_b(5).border_l(1).border_r(1).border_b(1).border_color(s.active ? C.yellow : "#f6eed988"))
+          .border_color(s.active ? C.yellow : C.ink)
+          // Full-bleed Balatro deck artwork anchored cleanly at the bottom edge so the rounded
+          // card rim and lower filigree/pattern show naturally like a hanging deck of cards.
+          .child(image(back.img).absolute().bottom(0).left(0).w(w).h(imgH))
           .child(div().flex_1())
+          // Crisp compact ink badge at the foot of the deck so suit, count & name stay 100% legible
+          // over any Balatro deck art (Blue, Red, Checkered, Green, Nebula, Plasma).
           .child(
-            h_flex()
+            v_flex()
               .relative()
               .flex_none()
-              .justify_center()
+              .mx(4)
+              .mb(4)
+              .px(4)
+              .py(2)
+              .rounded(4)
+              .bg("#1b1638d8")
+              .border(1)
+              .border_color(s.active ? C.yellow : "#f6eed966")
               .items_center()
-              .gap(3)
-              .child(suitIcon(suit, 11, ink))
-              .child(div().font_weight(700).text_color(ink).child(String(tabs))),
-          )
-          .child(div().relative().flex_none().h(15).px(6).truncate().text_center().text_color(ink).when(s.active, (el) => el.font_weight(700)).child(s.name))
-          .child(div().h(5)),
+              .child(
+                h_flex()
+                  .flex_none()
+                  .justify_center()
+                  .items_center()
+                  .gap(3)
+                  .child(suitIcon(suit, 10, ink))
+                  .child(div().font_weight(700).text_color(ink).child(String(tabs))),
+              )
+              .child(
+                div()
+                  .flex_none()
+                  .w_full()
+                  .h(13)
+                  .truncate()
+                  .text_center()
+                  .text_color(ink)
+                  .when(s.active, (el) => el.font_weight(700))
+                  .child(s.name),
+              ),
+          ),
       )
       .on_hover((hovered, cx) => {
         const next = hovered ? s.id : this.hotDeck === s.id ? null : this.hotDeck;
@@ -1491,6 +1510,7 @@ export default class Hand {
         tab: id,
         space: it.g.s.id,
         spaceName: it.g.s.name,
+        suit: suitOf(it.g.s),
         machine: it.g.s.machine ?? null,
         folder: paneCwd,
         label: tabLabel(it.g.s.id, it.c.t),

@@ -11,7 +11,7 @@
 import { div, image } from "gpui-kit";
 import { h_flex, v_flex } from "gpui-base";
 import { props, closeOverlay, run, setShared } from "herdr";
-import { C, PX, HAND_H, unzoom, scaled, zoom, viewport, suitIcon, signText } from "./kit.js";
+import { C, PX, HAND_H, unzoom, scaled, zoom, viewport, suitIcon, signText, slab, caption, pref } from "./kit.js";
 import { table, activeTab, layTab, layBase, dropPlace, TABLE_MAX, TABLE_GAP, TABLE_PAD } from "./table.js";
 
 const ART = { w: 124, h: 48 };
@@ -148,8 +148,9 @@ export default class Drag {
         ),
       );
 
-    const pillW = 240;
+    const pillW = 248;
     const pillX = target ? Math.max(10, Math.min(winW - pillW - 10, Math.round(target.x + target.fullW / 2 - pillW / 2))) : 0;
+    const targetName = target ? String(target.agentName ?? "Agent") : "";
 
     return div()
       .id("vw-drag")
@@ -173,7 +174,8 @@ export default class Drag {
         if (!this.end && e.position) this.pt = e.position;
         this.finish(cx);
       })
-      // Highlight the card Blueprint will copy with a cobalt + yellow Balatro frame!
+      // Highlight the card Blueprint will copy with Vapor Plaza's dashed sign-yellow frame
+      // and a native cream card slab with a yellow sign band ("BLUEPRINT COPY").
       .when(Boolean(target), (el) =>
         el
           .child(
@@ -186,32 +188,49 @@ export default class Drag {
               .h(target.h + 6)
               .rounded_b(11)
               .border(3)
+              .border_dashed()
               .border_color(C.yellow)
-              .bg("#1f44d642")
-              .loop("opacity", { from: 0.78, to: 1, period: 750 }),
+              .bg("#ffd21f2c")
+              .loop("opacity", { from: 0.75, to: 1, period: 780 }),
           )
           .child(
-            v_flex()
+            div()
               .id("vw-bp-banner")
               .absolute()
               .left(pillX)
               .top(HAND_H + 8)
               .w(pillW)
-              .items_center()
-              .gap(2)
-              .px(10)
-              .py(7)
-              .rounded(8)
-              .bg(C.cobalt)
-              .border(2)
-              .border_color(C.yellow)
-              .child(signText(`COPY → ${String(target.agentName ?? "AGENT").toUpperCase()}`, 14, { color: C.yellow, shadow: C.ink }))
               .child(
-                div()
-                  .max_w(pillW - 20)
-                  .truncate()
-                  .text_color(C.cream)
-                  .child(`Release to deal a new ${target.agentName} in ${target.spaceName}`),
+                slab(
+                  v_flex()
+                    .flex_1()
+                    .min_w(0)
+                    .child(caption({ id: "vw-bp-cap", h: 21, r: 7, title: pref("kana") ? "BLUEPRINT  コピー" : "BLUEPRINT COPY" }))
+                    .child(
+                      h_flex()
+                        .px(9)
+                        .py(7)
+                        .gap(8)
+                        .items_center()
+                        .child(image(j.img).flex_none().w(24).h(32))
+                        .child(div().flex_none().font_weight(700).text_size(13).text_color(C.cobalt).child("→"))
+                        .child(
+                          v_flex()
+                            .flex_1()
+                            .min_w(0)
+                            .gap(2)
+                            .child(div().truncate().font_weight(700).text_size(12).text_color(C.ink).child(`New ${targetName}`))
+                            .child(
+                              h_flex()
+                                .gap(4)
+                                .items_center()
+                                .when(Boolean(target.suit), (x) => x.child(suitIcon(target.suit, 9)))
+                                .child(div().flex_1().min_w(0).truncate().text_color(C.inkDim).child(`Deal into ${target.spaceName}`)),
+                            ),
+                        ),
+                    ),
+                  { bg: C.cream, r: 8, sh: 4, pad: 0 },
+                ),
               ),
           ),
       )
@@ -220,17 +239,14 @@ export default class Drag {
         el.child(
           div()
             .absolute()
-            .left(Math.max(8, unzoom(at.x) - 48))
+            .left(Math.max(8, unzoom(at.x) - 50))
             .top(unzoom(at.y) + BP_H + 12)
-            .px(8)
-            .py(4)
-            .rounded(5)
-            .bg(C.ink)
-            .border(1)
-            .border_color(C.cobalt)
-            .text_color(C.cream)
-            .whitespace_nowrap()
-            .child("Drag next to a card to copy that agent"),
+            .child(
+              slab(
+                div().whitespace_nowrap().font_weight(700).text_color(C.ink).child("Hold beside a card to copy its agent"),
+                { bg: C.cream, r: 6, sh: 3, pad: [4, 8] },
+              ),
+            ),
         ),
       );
   }
